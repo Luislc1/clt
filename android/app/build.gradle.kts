@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.luis.clt"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android exige compilar contra a API 37+
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
