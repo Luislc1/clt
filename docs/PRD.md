@@ -1,0 +1,251 @@
+# PRD — CLT · Controle financeiro por voz
+
+| Item | Valor |
+|---|---|
+| Produto | CLT (app Flutter, uso pessoal) |
+| Versão do documento | 1.1 — dezembro de 2026 |
+| Dono | Luis |
+| Plataformas | Android e iOS |
+| Distribuição | Não será publicado nas lojas. Instalação direta no aparelho do dono. |
+
+---
+
+## 1. Visão geral
+
+O CLT é um app de controle financeiro pessoal em que o usuário **fala o gasto** e o app transforma a fala num lançamento estruturado (valor, produto, lugar, data, categoria). Antes de salvar, o usuário sempre **confirma** os dados numa tela de revisão.
+
+### 1.1 Problema
+Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixando de registrar gastos pequenos. Assinaturas e compras parceladas no cartão ficam "esquecidas" porque se repetem por vários meses sem ninguém lançar.
+
+### 1.2 Objetivo
+- Registrar um gasto em menos de 10 segundos, falando.
+- Manter assinaturas, contas fixas e parcelas lançadas sozinhas, todo mês.
+- Funcionar sem servidor próprio, sem login e com os dados só no aparelho.
+
+### 1.3 Premissas
+- Um único usuário por aparelho. **Não há login, conta nem sincronização.**
+- Banco de dados **local em SQLite**.
+- A IA usada é o **Gemini**, por meio da **chave de API do Google AI Studio que o próprio usuário cadastra** no app.
+- Arquitetura **MVC** em Flutter.
+
+---
+
+## 2. Escopo
+
+### 2.1 Dentro do MVP
+1. Cadastro, teste, troca e remoção da chave de API do Gemini.
+2. Lançamento por voz com transcrição em português.
+3. Interpretação da fala pela IA, com saída estruturada (JSON).
+4. Tela de confirmação obrigatória antes de salvar.
+5. Categorias padrão, incluindo **Outro** com campo de texto.
+6. Compras pela internet (canal "online").
+7. Recorrências: **assinaturas**, **contas fixas** e **compras parceladas**, lançadas automaticamente todo mês.
+8. Lançamento manual, sem IA.
+9. Tela inicial com saldo do mês, entradas, saídas e últimos lançamentos.
+10. Histórico do mês, com edição e exclusão.
+11. Resumo de gastos por categoria no mês.
+12. Tela de fixos do mês (recorrências ativas), com cancelamento.
+
+### 2.2 Fora do MVP (futuro)
+- Exportar e importar backup (CSV/JSON).
+- Metas e orçamento por categoria.
+- Gráficos de evolução entre meses.
+- Leitura de comprovante ou nota fiscal por foto.
+- Widget de tela inicial para gravar direto.
+- Envio do áudio direto ao Gemini (sem transcrição no aparelho).
+
+---
+
+## 3. Requisitos funcionais
+
+### RF-01 · Chave de API do Gemini
+- Na primeira abertura sem chave salva, o app mostra a tela **Configurar IA**.
+- O usuário cola a chave do Google AI Studio. Um link de ajuda explica onde gerá-la (aistudio.google.com → Get API key).
+- Ao salvar, o app **testa a chave** com uma chamada leve à API (listar modelos). Só salva se a resposta for válida.
+- A chave fica no armazenamento seguro do sistema (`flutter_secure_storage`). **Nunca vai para o SQLite, para logs ou para mensagens de erro.**
+- O usuário pode pular ("Configurar depois"). Sem chave, o lançamento manual funciona e o botão de voz leva à configuração.
+- Em Ajustes: ver se há chave (mostrar só os 4 últimos caracteres), trocar, remover e escolher o **modelo** (campo de texto com um valor padrão; veja ARQUITETURA.md §6).
+- A tela mostra um aviso: no plano gratuito da API, o Google pode usar o conteúdo enviado para melhorar os produtos dele. Só o texto transcrito é enviado, nunca o áudio.
+
+### RF-02 · Lançamento por voz
+- Botão de microfone grande na tela inicial. **Segurar para falar, soltar para enviar.** Um toque curto abre a gravação em modo "toque para parar".
+- A transcrição usa `speech_to_text` (reconhecimento do próprio sistema), em pt-BR, com texto parcial aparecendo em tempo real.
+- Ao soltar, o texto final vai ao Gemini junto com a data de hoje e a lista de categorias.
+- Enquanto a IA responde, aparece um estado de "Entendendo…" com a transcrição visível.
+- Se o usuário não falar nada ou a transcrição vier vazia, o app avisa e não chama a IA.
+- O áudio **não é gravado em arquivo nem armazenado**.
+
+### RF-03 · Confirmação obrigatória
+Nenhum lançamento feito por voz é salvo sem passar por esta tela. Ela mostra, editáveis:
+
+| Campo | Obrigatório | Observação |
+|---|---|---|
+| Tipo | Sim | Despesa ou receita |
+| **Valor** | Sim | Em reais, > 0 |
+| **Produto / descrição** | Sim | O que foi comprado ou pago |
+| **Lugar** | Sim em despesas | Loja, restaurante, site, app, serviço |
+| **Data** | Sim | Padrão: hoje |
+| Categoria | Sim | Chips. Se for "Outro", aparece um campo de texto obrigatório |
+| Canal | Sim | Presencial ou online |
+| Forma de pagamento | Não | Crédito, débito, Pix, dinheiro, outro |
+| Recorrência | Sim | Nenhuma, assinatura, conta fixa ou parcelado |
+| Parcelas | Só se parcelado | 2 a 48 |
+| Dia da cobrança | Se recorrente | 1 a 31 |
+
+- Campos que a IA não conseguiu preencher aparecem **destacados** ("Falta informar"), e o botão Confirmar fica desabilitado até todos os obrigatórios estarem válidos.
+- A transcrição original aparece no topo, em texto menor, para o usuário comparar.
+- Botões: **Corrigir** (volta para gravar de novo) e **Confirmar** (salva).
+
+### RF-04 · Categorias e opção "Outro"
+- Categorias padrão de despesa: Alimentação, Mercado, Transporte, Moradia, Contas da casa, Saúde, Educação, Lazer, Compras online, Assinaturas, Vestuário, Pets, Cuidados pessoais, Outro.
+- Categorias padrão de receita: Salário, Renda extra, Outra receita.
+- Quando a IA **não entende o nicho do gasto**, ela devolve a categoria `outro`. Na confirmação, aparece o campo **"Qual categoria?"**, de texto obrigatório.
+- O texto digitado fica salvo no lançamento (`custom_category`). Uma opção **"Salvar como nova categoria"** cria uma categoria personalizada, que passa a aparecer nos chips e na lista enviada à IA.
+
+### RF-05 · Compras pela internet
+- A IA marca canal **online** quando a fala citar site, app, "pela internet", Mercado Livre, Shopee, Amazon, iFood etc.
+- Em compras online, **Lugar** é a loja ou o site.
+- O canal pode ser trocado manualmente na confirmação.
+
+### RF-06 · Recorrências (assinaturas, contas fixas e parcelas)
+Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal** e são lançados sozinhos.
+
+| Tipo | Exemplos | Comportamento |
+|---|---|---|
+| Assinatura | Netflix, Claude, Spotify, YouTube Premium, iCloud, academia | Lança o valor todo mês no dia da cobrança, até ser cancelada |
+| Conta fixa | Aluguel, internet, plano de celular, condomínio | Igual à assinatura, com categoria Moradia ou Contas da casa |
+| Parcelado | "Comprei um tênis de 600 em 3x" | Lança valor ÷ parcelas por N meses e para sozinho. A descrição mostra "Parcela 2/3" |
+
+- Ao confirmar um lançamento recorrente, o app cria a recorrência e já lança o mês atual, se o dia da cobrança já passou ou é hoje.
+- **Motor de recorrência:** sempre que o app abre ou volta do segundo plano, ele lança os meses devidos que ainda não foram lançados (inclusive meses em que o app não foi aberto). Nunca lança o mesmo mês duas vezes.
+- Dia de cobrança maior que o último dia do mês usa o último dia (ex.: dia 31 em fevereiro → 28/29).
+- Tela **Fixos do mês**: lista as recorrências ativas, o total mensal comprometido e o progresso das parcelas. Permite **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica) e editar valor e dia.
+
+### RF-07 · Lançamento manual
+- Botão "+" abre a mesma tela de confirmação, vazia e com data de hoje.
+- Funciona sem chave e sem internet.
+
+### RF-08 · Tela inicial
+- Seletor de mês (padrão: mês atual).
+- Cartão de saldo (vidro): saldo do mês, total de entradas, total de saídas.
+- Resumo por categoria (5 maiores) com link para a tela completa (RF-10).
+- Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
+- Botão de voz fixo na parte de baixo.
+
+### RF-09 · Histórico
+- Lista completa do mês, agrupada por dia, com filtro por categoria.
+- Tocar num lançamento abre a tela de edição (mesmo formulário da confirmação).
+- Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
+
+### RF-10 · Resumo por categoria
+- Total gasto no mês por categoria, em ordem decrescente, com barra proporcional e percentual.
+
+### RF-11 · Sem internet
+- Sem internet, o botão de voz mostra "Sem conexão: lance manualmente" e abre o lançamento manual.
+- Erros da API (chave inválida, cota estourada, modelo inexistente, timeout) mostram mensagem em português e oferecem tentar de novo ou lançar manualmente, **mantendo a transcrição** já feita.
+
+---
+
+## 4. Regras de negócio
+
+| Código | Regra |
+|---|---|
+| RN-01 | Valores são guardados em **centavos inteiros** (`amount_cents`). Nunca usar `double` para dinheiro no banco. |
+| RN-02 | Datas são guardadas como texto `AAAA-MM-DD`. A IA recebe a data de hoje para resolver "ontem", "sexta passada", "dia 10". |
+| RN-03 | Data padrão é hoje. Data futura só é aceita com aviso, e nunca para lançamento não recorrente além de 1 dia. |
+| RN-04 | Categoria "Outro" exige texto em `custom_category`. |
+| RN-05 | Despesa exige Lugar. Receita não. |
+| RN-06 | Parcelado: valor da parcela = valor total ÷ parcelas, arredondado ao centavo. A diferença de arredondamento entra na 1ª parcela. |
+| RN-07 | Cada recorrência gera **no máximo um lançamento por mês** (`UNIQUE(recurrence_id, ref_month)`). |
+| RN-08 | Recorrência cancelada mantém todos os lançamentos já gerados. |
+| RN-09 | Nada vindo da IA é salvo sem confirmação do usuário. |
+| RN-10 | A resposta da IA é validada no app. Categoria desconhecida vira `outro`; valor inválido vira vazio e o campo é destacado. |
+
+---
+
+## 5. Fluxos principais
+
+### 5.1 Gasto simples por voz
+1. Usuário segura o microfone e fala: "Almocei no Restaurante da Maria, 32 reais, no Pix".
+2. O texto aparece em tempo real. Usuário solta.
+3. App envia o texto ao Gemini → recebe JSON.
+4. Tela de confirmação: Despesa · R$ 32,00 · Almoço · Restaurante da Maria · hoje · Alimentação · Presencial · Pix · Sem recorrência.
+5. Usuário toca Confirmar → lançamento salvo → volta à tela inicial com o saldo atualizado e um aviso "Lançado".
+
+### 5.2 Assinatura
+1. "Assinei o Claude, 110 reais por mês, cobra todo dia 5 no cartão".
+2. Confirmação: Assinaturas · Online · Crédito · Recorrência: assinatura · Dia 5.
+3. Confirmar → cria recorrência → lança o mês atual (se hoje ≥ dia 5) → próximos meses entram sozinhos.
+
+### 5.3 Parcelado
+1. "Comprei um fone na Amazon, 450 reais em 3 vezes".
+2. Confirmação: Compras online · Amazon · Parcelado · 3x de R$ 150,00 · Dia da cobrança = dia de hoje.
+3. Confirmar → 3 lançamentos ao longo de 3 meses ("Fone (1/3)", "(2/3)", "(3/3)").
+
+### 5.4 Categoria não reconhecida
+1. "Paguei 80 reais na aula de cerâmica".
+2. A IA devolve `outro`. Confirmação mostra o campo "Qual categoria?".
+3. Usuário escreve "Hobbies" e marca "Salvar como nova categoria".
+4. Próximas falas sobre cerâmica podem cair em "Hobbies".
+
+---
+
+## 6. Requisitos não funcionais
+
+| Código | Requisito |
+|---|---|
+| RNF-01 | Offline-first: todo dado fica em SQLite local. Só a interpretação por IA usa internet. |
+| RNF-02 | Sem backend próprio, sem Firebase, sem login. |
+| RNF-03 | Chave da API só no armazenamento seguro. Nunca em log, analytics ou crash report. |
+| RNF-04 | Tempo entre soltar o botão e ver a confirmação: alvo < 3 s em 4G. Timeout da IA: 20 s. |
+| RNF-05 | Interface em pt-BR, moeda em BRL (R$ 1.234,56), datas dd/MM/aaaa. |
+| RNF-06 | Acessibilidade: alvos de toque ≥ 44 px, contraste ≥ 4,5:1, rótulos em botões só com ícone. |
+| RNF-07 | Tema escuro único, seguindo o mídia kit (verde-noite, vidro, ouro da moeda). |
+| RNF-08 | Migrações de banco versionadas (`onUpgrade`), sem perder dados. |
+| RNF-09 | Código testável: regras de dinheiro, datas e recorrência em funções puras com testes unitários. |
+
+---
+
+## 7. Critérios de aceite (resumo)
+
+- [ ] Sem chave salva, a primeira tela é Configurar IA. Chave inválida não é salva e mostra erro claro.
+- [ ] Segurar o microfone transcreve em pt-BR em tempo real. Soltar abre a confirmação em até ~3 s.
+- [ ] Confirmar fica desabilitado enquanto faltar valor, produto, data ou lugar (em despesa), ou o texto de "Outro".
+- [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
+- [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
+- [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.
+- [ ] Sem internet, o lançamento manual funciona e o botão de voz explica o motivo de não funcionar.
+- [ ] A chave não aparece em nenhum log (`flutter logs`) nem no banco SQLite.
+
+---
+
+## 8. Exemplos para testar a IA
+
+| Fala | Saída esperada (resumo) |
+|---|---|
+| "Gastei 45 no posto ontem" | despesa · 45,00 · Combustível · Posto · ontem · transporte · presencial |
+| "Mercado Pague Menos, 182 e 30 no débito" | despesa · 182,30 · Compras do mercado · Pague Menos · hoje · mercado · débito |
+| "Pedi um lanche no iFood, 38,90" | despesa · 38,90 · Lanche · iFood · alimentacao · online |
+| "Assinei o Spotify, 21,90 por mês" | assinatura · assinaturas · online · dia = hoje |
+| "Comprei uma cadeira na Shopee, 300 em 5 vezes" | parcelado · 5x · compras_online · Shopee · online |
+| "Recebi 4500 de salário" | receita · 4500,00 · Salário · salario |
+| "Paguei 80 na aula de cerâmica" | despesa · 80,00 · Aula de cerâmica · outro · categoria_outro sugerida: "Hobbies" |
+
+---
+
+## 9. Riscos
+
+| Risco | Mitigação |
+|---|---|
+| Reconhecimento de voz erra números ("cento e oitenta e dois e trinta") | A IA recebe o texto bruto e normaliza. A confirmação é obrigatória. |
+| Cota do plano gratuito do Gemini acaba | Mensagem clara e lançamento manual como alternativa. Modelo configurável. |
+| Nome de modelo do Gemini descontinuado | Modelo editável em Ajustes. Erro 404 mostra "Modelo indisponível, troque em Ajustes". |
+| Perda do aparelho apaga os dados | Backup/exportação planejado para a v1.1. |
+
+---
+
+## 10. Identidade
+
+- Nome: **CLT**.
+- Ícone: **moeda amarela com cifrão sobre fundo verde** (`assets/brand/app_icon.png`).
+- Detalhes em `docs/midia-kit/GUIA_DE_MARCA.md`.

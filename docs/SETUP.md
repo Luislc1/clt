@@ -1,0 +1,58 @@
+# Setup — do clone ao app no celular
+
+O repositório já traz as pastas nativas (`android/`, `ios/`), os ícones gerados e as permissões configuradas.
+
+## 1. Requisitos
+
+- Flutter 3.50+ (Dart 3.14+). A UI usa `package:material_ui`.
+- Android: SDK com a plataforma **API 37** instalada (o `permission_handler_android` compila contra ela). `minSdk` do app: 24.
+- iOS: Xcode 27+, alvo iOS 15.0. As dependências nativas vêm pelo **Swift Package Manager** (não precisa de CocoaPods).
+
+## 2. Rodar
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+No primeiro uso, o app pede a chave do Google AI Studio (aistudio.google.com/apikey). Dá para pular e lançar só manualmente.
+
+## 3. O que já está configurado
+
+### Android (`android/app/src/main/AndroidManifest.xml`)
+- `RECORD_AUDIO` e `INTERNET`.
+- `<queries>` com `android.speech.RecognitionService` (Android 11+, para o `speech_to_text` achar o reconhecedor).
+- Nome exibido **CLT**, ícone adaptável (moeda sobre `#13924C`) e monocromático (Android 13+).
+- Tela de abertura verde-noite (`@color/splash_background`), inclusive no Android 12+ (`values-v31`).
+- `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)` e `compileSdk = maxOf(flutter.compileSdkVersion, 37)`.
+
+### iOS (`ios/Runner/Info.plist`)
+- `CFBundleDisplayName` = CLT.
+- `NSMicrophoneUsageDescription` e `NSSpeechRecognitionUsageDescription` em português.
+- Tela de abertura com fundo verde-noite.
+
+A permissão de microfone é pedida pelo `speech_to_text` ao gravar pela primeira vez. O `permission_handler` só abre os ajustes do aparelho se ela for negada, então **não** é preciso configurar macros `PERMISSION_*` no Podfile.
+
+## 4. Ícone do app
+
+Os PNGs já estão em `assets/brand/` e os ícones nativos já foram gerados. Para mudar o desenho:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install pillow
+.venv/bin/python tool/make_brand.py assets/brand   # regera PNGs e SVGs
+dart run flutter_launcher_icons                    # aplica no Android e no iOS
+```
+
+## 5. Instalar no seu celular sem loja
+
+- Android: `flutter build apk --release` e instale o `build/app/outputs/flutter-apk/app-release.apk`. Para release assinado, configure um keystore em `android/app/build.gradle.kts` (hoje o release usa a chave de debug).
+- iOS: abra `ios/Runner.xcworkspace` no Xcode, escolha seu time em *Signing & Capabilities* e rode `flutter run --release` com o iPhone conectado (perfil pessoal vale 7 dias; com conta de desenvolvedor, 1 ano).
+
+## 6. Verificado neste repositório
+
+- `flutter analyze`: sem problemas.
+- `flutter test`: 34 testes passando.
+- `flutter build apk --debug`: ok.
+- `flutter build ios --debug --no-codesign`: ok.

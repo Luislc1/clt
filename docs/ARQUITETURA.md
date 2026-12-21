@@ -1,0 +1,276 @@
+# Arquitetura — CLT
+
+## 1. Padrão MVC no Flutter
+
+| Camada | Pasta | Responsabilidade | Pode depender de |
+|---|---|---|---|
+| **Model** | `lib/models/`, `lib/data/`, `lib/services/` | Entidades, banco SQLite, repositórios, serviços externos (voz, Gemini, conectividade, armazenamento seguro) e regras puras | Nada de Flutter UI |
+| **Controller** | `lib/controllers/` | Estado da tela (`ChangeNotifier`), orquestra repositórios e serviços, valida formulários | Models |
+| **View** | `lib/views/` | Widgets. Só lê o controller e dispara ações dele | Controllers, `models/` (tipos) e `core/theme` |
+
+Regras:
+- View **nunca** acessa repositório, banco ou serviço direto. Pode usar os tipos de `models/` (ex.: `Entry`, `CategoryTotal`).
+- Controller **nunca** importa a biblioteca de UI (só `package:flutter/foundation.dart`). Navegação e SnackBar ficam na View, que reage ao estado.
+- Repositório é a única classe que escreve SQL.
+- Injeção de dependência com `provider` em `lib/app.dart`.
+- UI com **`package:material_ui/material_ui.dart`**. No Flutter 3.47+ o `package:flutter/material.dart` está depreciado.
+
+## 2. Estrutura de pastas
+
+```
+lib/
+├── main.dart                     # bootstrap: locale pt_BR, abre o banco, roda o app
+├── app.dart                      # MultiProvider + MaterialApp + rota inicial (_Root)
+├── core/
+│   ├── theme/
+│   │   ├── app_colors.dart       # tokens de cor do mídia kit (verde-noite + ouro)
+│   │   ├── app_text.dart         # estilos de texto (Sora, Inter, JetBrains Mono)
+│   │   └── app_theme.dart        # ThemeData escuro
+│   └── utils/
+│       ├── money.dart            # centavos <-> texto BRL, divisão de parcelas
+│       └── dates.dart            # AAAA-MM-DD, mês de referência, cabeçalho de dia
+├── models/
+│   ├── enums.dart                # EntryType, Channel, PaymentMethod, RecurrenceKind, EntrySource
+│   ├── category.dart
+│   ├── entry.dart                # lançamento
+│   ├── recurrence.dart           # assinatura / conta fixa / parcelado
+│   ├── entry_draft.dart          # rascunho vindo da IA ou do manual, antes de confirmar
+│   └── summary.dart              # MonthSummary, CategoryTotal
+├── data/
+│   ├── database/
+│   │   └── app_database.dart     # sqflite: schema, migrações, seed de categorias
+│   └── repositories/
+│       ├── category_repository.dart
+│       ├── entry_repository.dart
+│       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
+│       └── settings_repository.dart    # chave (secure storage) + preferências (SQLite)
+├── services/
+│   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
+│   ├── gemini_service.dart       # REST generateContent com saída JSON
+│   ├── expense_prompt.dart       # instrução de sistema + responseSchema
+│   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
+│   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
+├── controllers/
+│   ├── home_controller.dart
+│   ├── voice_controller.dart
+│   ├── entry_form_controller.dart
+│   ├── history_controller.dart
+│   ├── recurrences_controller.dart
+│   └── settings_controller.dart
+└── views/
+    ├── home/home_view.dart
+    ├── voice/voice_sheet.dart
+    ├── entry/entry_form_view.dart          # EntryFormView.open(...) usado por todas as telas
+    ├── history/history_view.dart
+    ├── summary/category_summary_view.dart
+    ├── recurrences/recurrences_view.dart
+    ├── settings/settings_view.dart
+    ├── settings/api_key_view.dart
+    └── widgets/
+        ├── glass_card.dart
+        ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
+        ├── category_icon.dart              # CategoryIcon + MoneyText
+        ├── category_bar.dart
+        ├── entry_tile.dart
+        └── mic_button.dart
+test/
+├── money_test.dart
+├── dates_test.dart
+├── recurrence_engine_test.dart
+└── gemini_service_test.dart
+tool/
+└── make_brand.py                 # regera ícones e SVGs da marca
+```
+
+## 3. Fluxo de dados (voz)
+
+```
+[View] MicButton (segurar ou tocar)
+   └─> VoiceController.precheck()
+         ├─ sem chave     → View abre ApiKeyView
+         ├─ sem internet  → View avisa "Sem conexão: lance manualmente" e abre o manual
+         └─ ok            → VoiceController.start(hold)
+               └─> SpeechService.init() + listen()  → transcrição parcial (notifyListeners)
+[View] soltar / "Parar e enviar" / silêncio de 5 s
+   └─> VoiceController.stopAndParse()
+         ├─> SettingsRepository.readApiKey() / model()
+         ├─> CategoryRepository.all()
+         └─> GeminiService.parseExpense(transcript, today, categories)
+               └─> EntryDraft (validado)
+[View] VoiceSheet fecha com o rascunho → EntryFormView.open(draft)
+   └─> EntryFormController(draft)
+         └─> confirm()
+               ├─ sem recorrência → EntryRepository.insert()
+               └─ com recorrência → RecurrenceRepository.insert()
+                                    └─> RecurrenceRepository.materializeDue(hoje)
+```
+
+Cada gravação tem um número de sessão no `VoiceController`. Se o usuário cancelar enquanto o microfone prepara ou a IA responde, a resposta atrasada é ignorada.
+
+## 4. Banco SQLite (versão 1)
+
+```sql
+CREATE TABLE categories (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug        TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('expense','income')),
+  icon        TEXT NOT NULL,
+  is_system   INTEGER NOT NULL DEFAULT 1,
+  sort_order  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE recurrences (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind                TEXT NOT NULL CHECK (kind IN ('subscription','fixed_bill','installment')),
+  description         TEXT NOT NULL,
+  place               TEXT,
+  amount_cents        INTEGER NOT NULL CHECK (amount_cents > 0),  -- valor por mês / por parcela
+  first_amount_cents  INTEGER,                                    -- 1ª parcela com o resto do arredondamento
+  category_id         INTEGER NOT NULL REFERENCES categories(id),
+  custom_category     TEXT,
+  channel             TEXT NOT NULL CHECK (channel IN ('in_person','online')),
+  payment_method      TEXT,
+  billing_day         INTEGER NOT NULL CHECK (billing_day BETWEEN 1 AND 31),
+  start_date          TEXT NOT NULL,         -- AAAA-MM-DD da 1ª cobrança
+  total_installments  INTEGER,               -- só para installment
+  end_date            TEXT,                  -- ao cancelar: último dia do mês do cancelamento
+  last_ref_month      TEXT,                  -- AAAA-MM do último mês já lançado pelo motor
+  active              INTEGER NOT NULL DEFAULT 1,
+  created_at          TEXT NOT NULL
+);
+
+CREATE TABLE entries (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  type                TEXT NOT NULL CHECK (type IN ('expense','income')),
+  amount_cents        INTEGER NOT NULL CHECK (amount_cents > 0),
+  description         TEXT NOT NULL,         -- produto / serviço
+  place               TEXT,                  -- onde gastou
+  date                TEXT NOT NULL,         -- AAAA-MM-DD
+  category_id         INTEGER NOT NULL REFERENCES categories(id),
+  custom_category     TEXT,                  -- texto quando a categoria é "Outro"
+  channel             TEXT NOT NULL CHECK (channel IN ('in_person','online')),
+  payment_method      TEXT,
+  recurrence_id       INTEGER REFERENCES recurrences(id) ON DELETE SET NULL,
+  installment_number  INTEGER,
+  ref_month           TEXT,                  -- AAAA-MM, só para lançamentos de recorrência
+  source              TEXT NOT NULL CHECK (source IN ('voice','manual','recurrence')),
+  transcript          TEXT,
+  created_at          TEXT NOT NULL,
+  UNIQUE (recurrence_id, ref_month)
+);
+
+CREATE INDEX idx_entries_date ON entries(date);
+CREATE INDEX idx_entries_category ON entries(category_id);
+
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+```
+
+- Arquivo do banco: `clt.db`.
+- `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
+- A chave da API **não** fica em `settings`. Fica no `flutter_secure_storage`.
+- `PRAGMA foreign_keys = ON` no `onConfigure`.
+- Mudança de schema: subir `_version` e escrever o passo em `_onUpgrade`, sem apagar dados (RNF-08).
+
+## 5. Motor de recorrência
+
+Funções puras em `services/recurrence_engine.dart`:
+
+```
+dueOccurrences(recurrence, today) -> List<Occurrence(refMonth, date, installmentNumber, amountCents)>
+firstChargeMonth(recurrence)      -> DateTime (dia 1 do mês da 1ª cobrança)
+```
+
+1. Começa no mês de `start_date` e vai até o mês de `today`.
+2. Para cada mês, a data é `min(billing_day, últimoDiaDoMês)`.
+3. Inclui só se `data <= today`, `data >= start_date` e (`end_date` nulo ou `data <= end_date`).
+4. `installment`: para quando `installmentNumber > total_installments`. A 1ª parcela usa `first_amount_cents`, se houver.
+
+`RecurrenceRepository.materializeDue(today)`:
+
+1. Lê as recorrências com `active = 1` (inclusive as canceladas que ainda têm cobrança no mês corrente).
+2. Lança só as ocorrências com `refMonth > last_ref_month`, com `INSERT OR IGNORE`.
+3. Atualiza `last_ref_month`. Assim, **excluir um lançamento gerado não faz ele voltar**.
+4. Desativa (`active = 0`) parcelados que lançaram a última parcela e canceladas cujo `end_date` já passou.
+
+Cancelar grava `end_date` = último dia do mês atual: deixa de lançar a partir do mês seguinte, e a cobrança do mês corrente ainda entra se o dia dela não passou (RF-06). A recorrência some de "Fixos do mês" na hora.
+
+Editar valor e dia regrava `start_date` como o dia 1 do `firstChargeMonth`, para que trocar o dia não renumere as parcelas.
+
+Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao primeiro plano (`AppLifecycleState.resumed`), logo depois de criar uma recorrência e depois de editar uma.
+
+## 6. Contrato com o Gemini
+
+- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent`
+- Header: `x-goog-api-key: <chave do usuário>` (nunca na URL).
+- Modelo padrão: `gemini-3.5-flash-lite` (rápido e barato). Editável em Ajustes, porque os nomes mudam. Confira os disponíveis em ai.google.dev/gemini-api/docs/models.
+- Teste da chave: `GET https://generativelanguage.googleapis.com/v1beta/models` com o mesmo header.
+- Saída estruturada: `generationConfig.responseMimeType = "application/json"` + `responseSchema`.
+- `temperature: 0.1`. Timeout: 20 s.
+
+### Campos da resposta
+
+| Campo | Tipo | Valores |
+|---|---|---|
+| `tipo` | string | `despesa` \| `receita` |
+| `valor_total` | number, nulo | Em reais, ex.: 182.3 |
+| `produto` | string, nulo | O que foi comprado |
+| `lugar` | string, nulo | Loja, site, serviço |
+| `data` | string, nulo | `AAAA-MM-DD` |
+| `categoria` | string | Um dos `slug` enviados |
+| `categoria_outro` | string, nulo | Sugestão de nome quando `categoria = outro` |
+| `canal` | string | `presencial` \| `online` |
+| `pagamento` | string | `credito` \| `debito` \| `pix` \| `dinheiro` \| `outro` \| `nao_informado` |
+| `recorrencia` | string | `nenhuma` \| `assinatura` \| `conta_fixa` \| `parcelado` |
+| `parcelas` | integer, nulo | Só em `parcelado` |
+| `dia_cobranca` | integer, nulo | 1–31 |
+| `confianca` | number | 0 a 1 |
+
+O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN-10) está em `GeminiService._toDraft`: categoria desconhecida vira `outro`, valor inválido fica vazio, data inválida vira hoje, receita nunca é recorrente e parcelas ficam entre 2 e 48.
+
+### Tratamento de erros
+
+| HTTP / caso | Mensagem ao usuário |
+|---|---|
+| 400 com "API key not valid" / 401 / 403 | "Chave da API inválida. Confira em Ajustes." |
+| 404 | "Modelo indisponível. Troque o modelo em Ajustes." |
+| 429 | "Limite de uso da API atingido. Tente mais tarde ou lance manualmente." |
+| 5xx / sem rede | "Não foi possível falar com a IA. Tente de novo ou lance manualmente." |
+| Timeout | "A IA demorou para responder. Tente de novo ou lance manualmente." |
+| JSON inválido | "Não entendi esse gasto. Tente falar de outro jeito." |
+
+## 7. Voz e permissões
+
+- A permissão de microfone (e de reconhecimento de fala no iOS) é pedida pelo próprio `speech_to_text.initialize()`. Isso evita depender das macros do `permission_handler` no `Podfile` (o iOS pode usar Swift Package Manager).
+- O `permission_handler` é usado só para `openAppSettings()` quando a permissão foi negada.
+- Erros do reconhecedor (`error_no_match`, `error_network`…) são traduzidos em `SpeechErrorKind` e viram mensagens em português.
+- O `speech_to_text` só registra callbacks na primeira inicialização; o `SpeechService` guarda os callbacks atuais e encaminha.
+
+## 8. Pacotes
+
+| Pacote | Uso |
+|---|---|
+| `material_ui` | Biblioteca Material (substitui `package:flutter/material.dart`) |
+| `sqflite`, `path` | Banco local |
+| `speech_to_text` | Transcrição de voz no aparelho (pt-BR) e pedido de permissão |
+| `permission_handler` | Abrir os ajustes do app |
+| `flutter_secure_storage` | Chave da API |
+| `http` | Chamada REST ao Gemini (e `MockClient` nos testes) |
+| `provider` | Injeção de dependência e `ChangeNotifier` |
+| `intl` | BRL e datas em pt-BR |
+| `flutter_launcher_icons` (dev) | Gerar ícones a partir de `assets/brand/` |
+
+Por que REST e não um SDK: a chave é do próprio usuário, sem projeto Firebase. A API REST com `x-goog-api-key` é estável e não depende de SDK descontinuado.
+
+Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compileSdk` 37 (`permission_handler_android`); iOS 15.0.
+
+## 9. Testes
+
+- `test/money_test.dart`: conversão de texto e número para centavos, formatação BRL, divisão de parcelas.
+- `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
+- `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
+- `test/gemini_service_test.dart`: chave só no header, validação da resposta (RN-10), parcelado, receita, erros HTTP em português e sem a chave.
+- Rodar: `flutter test`.
