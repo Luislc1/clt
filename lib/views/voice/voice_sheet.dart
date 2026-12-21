@@ -1,0 +1,184 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../controllers/voice_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text.dart';
+
+enum VoiceSheetAction { manual, apiKey }
+
+/// Folha de gravação. Fecha devolvendo um `EntryDraft` ou uma `VoiceSheetAction`.
+class VoiceSheet extends StatefulWidget {
+  const VoiceSheet({super.key});
+
+  @override
+  State<VoiceSheet> createState() => _VoiceSheetState();
+}
+
+class _VoiceSheetState extends State<VoiceSheet> {
+  late final VoiceController _voice;
+
+  @override
+  void initState() {
+    super.initState();
+    _voice = context.read<VoiceController>();
+    _voice.addListener(_onChange);
+  }
+
+  @override
+  void dispose() {
+    _voice.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    if (_voice.state == VoiceState.ready && _voice.draft != null && mounted) {
+      Navigator.of(context).pop(_voice.draft);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<VoiceController>();
+    return PopScope(
+      // Voltar do sistema = cancelar a gravação.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && v.state == VoiceState.listening) v.cancel();
+      },
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _StatusIcon(state: v.state),
+              const SizedBox(height: 16),
+              Semantics(
+                liveRegion: true,
+                child: Text(_title(v), style: AppText.h3, textAlign: TextAlign.center),
+              ),
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Text(
+                  v.transcript.isEmpty
+                      ? 'Ex.: “Gastei 45 reais no posto ontem”'
+                      : '“${v.transcript}”',
+                  style: AppText.bodyL.copyWith(
+                    fontSize: 20,
+                    color: v.transcript.isEmpty ? AppColors.textMuted : AppColors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              if (v.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  v.errorMessage!,
+                  style: AppText.bodyM.copyWith(color: AppColors.expense),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: 24),
+              ..._actions(context, v),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _title(VoiceController v) => switch (v.state) {
+    VoiceState.listening =>
+      v.holding ? 'Ouvindo… solte para enviar' : 'Ouvindo… toque em Parar quando terminar',
+    VoiceState.processing => 'Entendendo…',
+    VoiceState.error => 'Não deu certo',
+    VoiceState.ready => 'Pronto',
+    VoiceState.idle => 'Preparando o microfone…',
+  };
+
+  List<Widget> _actions(BuildContext context, VoiceController v) {
+    final nav = Navigator.of(context);
+    switch (v.state) {
+      case VoiceState.listening:
+        return [
+          // Também aparece no modo segurar: cobre o caso de soltar antes do microfone abrir.
+          FilledButton.icon(
+            onPressed: v.stopAndParse,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('Parar e enviar'),
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: () async {
+              await v.cancel();
+              nav.pop();
+            },
+            child: const Text('Cancelar'),
+          ),
+        ];
+      case VoiceState.error:
+        return [
+          if (v.needsApiKey)
+            FilledButton(
+              onPressed: () => nav.pop(VoiceSheetAction.apiKey),
+              child: const Text('Configurar chave'),
+            )
+          else if (v.needsPermission)
+            FilledButton(
+              onPressed: v.openSystemSettings,
+              child: const Text('Abrir ajustes do aparelho'),
+            )
+          else if (v.transcript.trim().isNotEmpty)
+            FilledButton(onPressed: v.parse, child: const Text('Tentar de novo')),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: () => nav.pop(VoiceSheetAction.manual),
+            child: const Text('Lançar manualmente'),
+          ),
+          TextButton(onPressed: () => nav.pop(), child: const Text('Fechar')),
+        ];
+      case VoiceState.processing:
+        return const [LinearProgressIndicator()];
+      case VoiceState.idle:
+      case VoiceState.ready:
+        return [
+          TextButton(
+            onPressed: () async {
+              await v.cancel();
+              nav.pop();
+            },
+            child: const Text('Cancelar'),
+          ),
+        ];
+    }
+  }
+}
+
+class _StatusIcon extends StatelessWidget {
+  const _StatusIcon({required this.state});
+  final VoiceState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final isError = state == VoiceState.error;
+    final listening = state == VoiceState.listening;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isError ? AppColors.surfaceRaised : AppColors.gold,
+        boxShadow: [
+          if (listening) BoxShadow(color: AppColors.gold.withValues(alpha: 0.18), spreadRadius: 12),
+        ],
+      ),
+      child: Icon(
+        isError ? Icons.error_outline_rounded : Icons.mic_rounded,
+        color: isError ? AppColors.expense : AppColors.background,
+        size: 30,
+      ),
+    );
+  }
+}

@@ -1,0 +1,100 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'controllers/home_controller.dart';
+import 'controllers/recurrences_controller.dart';
+import 'controllers/settings_controller.dart';
+import 'controllers/voice_controller.dart';
+import 'core/theme/app_theme.dart';
+import 'data/database/app_database.dart';
+import 'data/repositories/category_repository.dart';
+import 'data/repositories/entry_repository.dart';
+import 'data/repositories/recurrence_repository.dart';
+import 'data/repositories/settings_repository.dart';
+import 'services/connectivity_service.dart';
+import 'services/gemini_service.dart';
+import 'services/speech_service.dart';
+import 'views/home/home_view.dart';
+import 'views/settings/api_key_view.dart';
+import 'views/widgets/clt_logo.dart';
+
+/// Injeção de dependências (Model -> Controller) e tema.
+class CltApp extends StatelessWidget {
+  const CltApp({super.key, required this.database});
+
+  final AppDatabase database;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        // Model: dados e serviços
+        Provider.value(value: database),
+        Provider(create: (_) => CategoryRepository(database)),
+        Provider(create: (_) => EntryRepository(database)),
+        Provider(create: (_) => RecurrenceRepository(database)),
+        Provider(create: (_) => SettingsRepository(database)),
+        Provider(create: (_) => SpeechService()),
+        Provider(create: (_) => GeminiService()),
+        Provider(create: (_) => const ConnectivityService()),
+        // Controllers globais
+        ChangeNotifierProvider(create: (c) => SettingsController(c.read(), c.read())..load()),
+        ChangeNotifierProvider(create: (c) => HomeController(c.read(), c.read())..refresh()),
+        ChangeNotifierProvider(
+          create: (c) => VoiceController(c.read(), c.read(), c.read(), c.read(), c.read()),
+        ),
+        ChangeNotifierProvider(create: (c) => RecurrencesController(c.read())),
+      ],
+      child: MaterialApp(
+        title: 'CLT',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark(),
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: const _Root(),
+      ),
+    );
+  }
+}
+
+/// Decide a primeira tela e roda o motor de recorrência ao voltar do 2º plano.
+class _Root extends StatefulWidget {
+  const _Root();
+
+  @override
+  State<_Root> createState() => _RootState();
+}
+
+class _RootState extends State<_Root> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<HomeController>().refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsController>();
+    if (!settings.loaded) {
+      return const Scaffold(body: Center(child: CltSymbol(size: 64)));
+    }
+    if (!settings.hasKey && !settings.onboardingDone) {
+      return const ApiKeyView(isOnboarding: true);
+    }
+    return const HomeView();
+  }
+}
