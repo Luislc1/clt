@@ -1,0 +1,76 @@
+import 'package:flutter/foundation.dart';
+
+import '../core/utils/dates.dart';
+import '../data/repositories/entry_repository.dart';
+import '../data/repositories/recurrence_repository.dart';
+import '../models/entry.dart';
+import '../models/summary.dart';
+
+/// Tela inicial: saldo do mês, últimos lançamentos e resumo por categoria (RF-08, RF-10).
+class HomeController extends ChangeNotifier {
+  HomeController(this._entries, this._recurrences);
+
+  final EntryRepository _entries;
+  final RecurrenceRepository _recurrences;
+
+  /// Quantos lançamentos a tela inicial mostra antes do "Ver todos".
+  static const latestCount = 8;
+
+  DateTime month = Dates.firstDayOfMonth(Dates.today());
+  MonthSummary summary = MonthSummary.empty;
+  List<Entry> entries = const [];
+  List<CategoryTotal> byCategory = const [];
+  bool loading = true;
+
+  bool get isCurrentMonth => Dates.refMonth(month) == Dates.refMonth(Dates.today());
+
+  List<Entry> get latest => entries.take(latestCount).toList();
+
+  int get expenseTotalCents => byCategory.fold(0, (sum, c) => sum + c.totalCents);
+
+  /// Percentual (0–100) de uma categoria no total de saídas do mês.
+  double percentOf(CategoryTotal c) {
+    final total = expenseTotalCents;
+    return total == 0 ? 0 : c.totalCents * 100 / total;
+  }
+
+  /// Lança recorrências devidas e recarrega. Chamar na abertura e ao voltar do 2º plano.
+  Future<void> refresh() async {
+    await _recurrences.materializeDue(Dates.today());
+    await load();
+  }
+
+  Future<void> load() async {
+    loading = true;
+    notifyListeners();
+    final results = await Future.wait([
+      _entries.summary(month),
+      _entries.inMonth(month),
+      _entries.expenseByCategory(month),
+    ]);
+    summary = results[0] as MonthSummary;
+    entries = results[1] as List<Entry>;
+    byCategory = results[2] as List<CategoryTotal>;
+    loading = false;
+    notifyListeners();
+  }
+
+  Future<void> previousMonth() {
+    month = Dates.addMonths(month, -1);
+    return load();
+  }
+
+  Future<void> nextMonth() {
+    if (isCurrentMonth) return Future.value();
+    month = Dates.addMonths(month, 1);
+    return load();
+  }
+
+  Future<void> delete(int entryId) async {
+    // Remove da lista na hora (o Dismissible exige sair da árvore no mesmo frame).
+    entries = entries.where((e) => e.id != entryId).toList();
+    notifyListeners();
+    await _entries.delete(entryId);
+    await load();
+  }
+}
