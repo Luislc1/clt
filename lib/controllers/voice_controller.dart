@@ -41,10 +41,14 @@ class VoiceController extends ChangeNotifier {
   int _session = 0;
   bool _finishing = false;
 
+  // Soltou o botão antes de a gravação começar (durante a checagem ou o preparo).
+  bool _releasedEarly = false;
+
   static const _noKeyMessage = 'Configure sua chave do Google AI Studio para lançar por voz.';
 
   /// Sem chave → configurar; sem internet → lançar manualmente (RF-01, RF-11).
   Future<VoicePrecheck> precheck() async {
+    _releasedEarly = false;
     final key = await _settings.readApiKey();
     if (key == null || key.isEmpty) return VoicePrecheck.noKey;
     if (!await _connectivity.isOnline()) return VoicePrecheck.offline;
@@ -59,7 +63,8 @@ class VoiceController extends ChangeNotifier {
     needsPermission = false;
     draft = null;
     transcript = '';
-    holding = hold;
+    holding = hold && !_releasedEarly;
+    _releasedEarly = false;
     notifyListeners();
 
     final key = await _settings.readApiKey();
@@ -104,6 +109,7 @@ class VoiceController extends ChangeNotifier {
   Future<void> stopAndParse() async {
     if (state != VoiceState.listening) {
       // Soltou antes do microfone abrir: a gravação segue no modo "toque para parar".
+      _releasedEarly = true;
       if (holding) {
         holding = false;
         notifyListeners();

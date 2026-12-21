@@ -228,6 +228,8 @@ class _RecurrenceTile extends StatelessWidget {
         amountCents: result.$1,
         billingDay: result.$2,
       );
+      // O novo dia pode já ter passado neste mês: o lançamento entra na hora.
+      if (context.mounted) context.read<HomeController>().load();
     }
   }
 }
