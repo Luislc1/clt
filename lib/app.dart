@@ -12,6 +12,7 @@ import 'data/database/app_database.dart';
 import 'data/repositories/category_repository.dart';
 import 'data/repositories/entry_repository.dart';
 import 'data/repositories/recurrence_repository.dart';
+import 'data/repositories/salary_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'services/connectivity_service.dart';
 import 'services/gemini_service.dart';
@@ -39,13 +40,16 @@ class CltApp extends StatelessWidget {
         Provider(create: (_) => EntryRepository(database)),
         Provider(create: (_) => RecurrenceRepository(database)),
         Provider(create: (_) => SettingsRepository(database)),
+        Provider(create: (_) => SalaryRepository(database)),
         Provider(create: (_) => SpeechService()),
         Provider(create: (_) => GeminiService()),
         Provider(create: (_) => const ConnectivityService()),
         // Controllers globais
         ChangeNotifierProvider(create: (c) => ThemeController(c.read(), dark: darkTheme)),
         ChangeNotifierProvider(create: (c) => SettingsController(c.read(), c.read())..load()),
-        ChangeNotifierProvider(create: (c) => HomeController(c.read(), c.read())..refresh()),
+        ChangeNotifierProvider(
+          create: (c) => HomeController(c.read(), c.read(), c.read())..refresh(),
+        ),
         ChangeNotifierProvider(
           create: (c) => VoiceController(c.read(), c.read(), c.read(), c.read(), c.read()),
         ),

@@ -16,6 +16,7 @@ import '../settings/api_key_view.dart';
 import '../settings/settings_view.dart';
 import '../summary/category_summary_view.dart';
 import '../voice/voice_sheet.dart';
+import 'salary_sheet.dart';
 import '../widgets/category_bar.dart';
 import '../widgets/category_icon.dart';
 import '../widgets/clt_logo.dart';
@@ -252,7 +253,9 @@ class _SummaryCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(Money.format(s.balanceCents), style: context.text.moneyXL),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          _SalaryRow(home: home),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -273,6 +276,69 @@ class _SummaryCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Salário do mês exibido. Sem salário (mês novo), convida a informar.
+class _SalaryRow extends StatelessWidget {
+  const _SalaryRow({required this.home});
+  final HomeController home;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final salary = home.summary.salaryCents;
+    final month = Dates.monthLabel(home.month).split(' ').first.toLowerCase();
+    return Material(
+      color: p.shade,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => SalarySheet.show(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.payments_rounded,
+                size: 20,
+                color: salary == null ? p.accentText : p.income,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: salary == null
+                    ? Text(
+                        'Informar salário de $month',
+                        style: context.text.bodyM.copyWith(
+                          color: p.accentText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Salário de $month',
+                            style: context.text.bodyS.copyWith(fontSize: 12, color: p.textMuted),
+                          ),
+                          MoneyText(
+                            '+ ${Money.formatPlain(salary)}',
+                            isExpense: false,
+                            style: AppText.moneyM,
+                          ),
+                        ],
+                      ),
+              ),
+              Icon(
+                salary == null ? Icons.chevron_right_rounded : Icons.edit_rounded,
+                size: 18,
+                color: p.textMuted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

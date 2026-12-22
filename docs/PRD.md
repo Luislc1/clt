@@ -129,6 +129,12 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
 - Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
 
+### RF-12 · Salário do mês
+- O cartão de saldo da tela inicial tem a linha **"Salário de dezembro"**. Tocar abre uma folha para informar ou trocar o valor (e remover).
+- O salário vale **só para aquele mês**: quando o mês vira, a linha volta a pedir "Informar salário de janeiro".
+- Saldo do mês = salário + outras entradas − saídas.
+- Por voz ("recebi meu salário de 4500") ou no "+" (Receita → Salário), o card avisa "Vira o salário de dezembro e substitui o valor informado antes" e, ao confirmar, define o salário do mês da data.
+
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
 - Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.

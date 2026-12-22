@@ -29,7 +29,7 @@ Categorias disponíveis (use exatamente o slug):
 $catList
 
 Regras:
-1. tipo: "receita" para salário, pagamento recebido, Pix recebido, venda, reembolso. Caso contrário "despesa".
+1. tipo: "receita" para salário, pagamento recebido, Pix recebido, venda, reembolso. Caso contrário "despesa". Salário ("recebi meu salário", "meu salário este mês é 4500") é receita na categoria "salario".
 2. valor_total: número em reais, com ponto decimal. "182 e 30" = 182.3; "cento e vinte" = 120; "1 mil e 200" = 1200. Em compra parcelada é o valor TOTAL da compra (ex.: "3x de 100" = 300). Se não houver valor, null.
 3. produto: o que foi comprado ou pago, curto e com inicial maiúscula ("Combustível", "Almoço", "Fone de ouvido"). Se só houver o lugar, deduza o produto óbvio (posto -> "Combustível", mercado -> "Compras do mercado").
 4. lugar: estabelecimento, loja, site, app ou serviço ("Posto Shell", "Amazon", "iFood", "Netflix"). Se não for dito, null.

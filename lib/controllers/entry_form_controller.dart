@@ -5,6 +5,7 @@ import '../core/utils/money.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/entry_repository.dart';
 import '../data/repositories/recurrence_repository.dart';
+import '../data/repositories/salary_repository.dart';
 import '../models/category.dart';
 import '../models/entry.dart';
 import '../models/entry_draft.dart';
@@ -22,14 +23,17 @@ class EntryFormController extends ChangeNotifier {
     required CategoryRepository categories,
     required EntryRepository entries,
     required RecurrenceRepository recurrences,
+    required SalaryRepository salaries,
   }) : _categoriesRepo = categories,
        _entryRepo = entries,
-       _recurrenceRepo = recurrences;
+       _recurrenceRepo = recurrences,
+       _salaryRepo = salaries;
 
   final EntryDraft draft;
   final CategoryRepository _categoriesRepo;
   final EntryRepository _entryRepo;
   final RecurrenceRepository _recurrenceRepo;
+  final SalaryRepository _salaryRepo;
 
   List<EntryCategory> _allCategories = const [];
   bool loading = true;
@@ -39,6 +43,12 @@ class EntryFormController extends ChangeNotifier {
   bool get isEditing => draft.editingEntryId != null;
   bool get fromVoice => draft.source == EntrySource.voice && !isEditing;
   bool get isManual => !fromVoice && !isEditing;
+
+  /// Receita na categoria Salário vira o salário do mês da data (substitui o anterior).
+  bool get isSalary =>
+      !isEditing && draft.type == EntryType.income && selectedCategory?.slug == salarySlug;
+
+  static const salarySlug = 'salario';
 
   List<EntryCategory> get categories => _allCategories.where((c) => c.kind == draft.type).toList();
 
@@ -208,7 +218,9 @@ class EntryFormController extends ChangeNotifier {
     try {
       final category = selectedCategory!;
       final custom = category.isOther ? draft.customCategory : null;
-      if (isEditing) {
+      if (isSalary) {
+        await _salaryRepo.set(draft.date!, draft.amountCents!);
+      } else if (isEditing) {
         final current = await _entryRepo.byId(draft.editingEntryId!);
         await _entryRepo.update(_buildEntry(category.id!, custom, existing: current));
       } else if (!draft.recurrence.isRecurring) {

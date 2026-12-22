@@ -45,6 +45,7 @@ lib/
 │       ├── category_repository.dart
 │       ├── entry_repository.dart
 │       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
+│       ├── salary_repository.dart      # salário por mês (AAAA-MM)
 │       └── settings_repository.dart    # chave (secure storage) + preferências (SQLite)
 ├── services/
 │   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
@@ -117,7 +118,7 @@ Sem produto, `EntryFormController.descriptionToSave` usa o nome sugerido em "Out
 
 Cada gravação tem um número de sessão no `VoiceController`. Se o usuário cancelar enquanto o microfone prepara ou a IA responde, a resposta atrasada é ignorada.
 
-## 4. Banco SQLite (versão 1)
+## 4. Banco SQLite (versão 2)
 
 ```sql
 CREATE TABLE categories (
@@ -176,6 +177,13 @@ CREATE INDEX idx_entries_category ON entries(category_id);
 CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+
+-- v2: salário do mês (um valor por mês; o mês seguinte começa sem salário)
+CREATE TABLE salaries (
+  ref_month     TEXT PRIMARY KEY,      -- AAAA-MM
+  amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0),
+  updated_at    TEXT NOT NULL
 );
 ```
 

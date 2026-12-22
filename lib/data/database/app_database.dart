@@ -9,7 +9,7 @@ class AppDatabase {
   final Database db;
 
   static const _name = 'clt.db';
-  static const _version = 1;
+  static const _version = 2;
 
   static Future<AppDatabase> open() async {
     final dir = await getDatabasesPath();
@@ -78,6 +78,7 @@ class AppDatabase {
     batch.execute('CREATE INDEX idx_entries_date ON entries(date)');
     batch.execute('CREATE INDEX idx_entries_category ON entries(category_id)');
     batch.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    _createV2(batch);
 
     var order = 0;
     for (final c in _seedCategories) {
@@ -93,9 +94,21 @@ class AppDatabase {
     await batch.commit(noResult: true);
   }
 
-  /// Migrações futuras: um `if (oldVersion < N)` por versão, nunca apagando dados (RNF-08).
+  /// Migrações: um `if (oldVersion < N)` por versão, nunca apagando dados (RNF-08).
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // if (oldVersion < 2) { await db.execute('ALTER TABLE ...'); }
+    final batch = db.batch();
+    if (oldVersion < 2) _createV2(batch);
+    await batch.commit(noResult: true);
+  }
+
+  /// v2: salário do mês (um valor por mês; o mês seguinte começa sem salário).
+  static void _createV2(Batch batch) {
+    batch.execute('''
+      CREATE TABLE salaries (
+        ref_month     TEXT PRIMARY KEY,
+        amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0),
+        updated_at    TEXT NOT NULL
+      )''');
   }
 
   /// (slug, nome, tipo, ícone)

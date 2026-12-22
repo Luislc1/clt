@@ -3,15 +3,17 @@ import 'package:flutter/foundation.dart';
 import '../core/utils/dates.dart';
 import '../data/repositories/entry_repository.dart';
 import '../data/repositories/recurrence_repository.dart';
+import '../data/repositories/salary_repository.dart';
 import '../models/entry.dart';
 import '../models/summary.dart';
 
 /// Tela inicial: saldo do mês, últimos lançamentos e resumo por categoria (RF-08, RF-10).
 class HomeController extends ChangeNotifier {
-  HomeController(this._entries, this._recurrences);
+  HomeController(this._entries, this._recurrences, this._salaries);
 
   final EntryRepository _entries;
   final RecurrenceRepository _recurrences;
+  final SalaryRepository _salaries;
 
   /// Quantos lançamentos a tela inicial mostra antes do "Ver todos".
   static const latestCount = 8;
@@ -47,12 +49,23 @@ class HomeController extends ChangeNotifier {
       _entries.summary(month),
       _entries.inMonth(month),
       _entries.expenseByCategory(month),
+      _salaries.of(month),
     ]);
-    summary = results[0] as MonthSummary;
+    summary = (results[0] as MonthSummary).withSalary(results[3] as int?);
     entries = results[1] as List<Entry>;
     byCategory = results[2] as List<CategoryTotal>;
     loading = false;
     notifyListeners();
+  }
+
+  /// Salário do mês exibido. Substitui o valor anterior; null remove.
+  Future<void> setSalary(int? cents) async {
+    if (cents == null || cents <= 0) {
+      await _salaries.clear(month);
+    } else {
+      await _salaries.set(month, cents);
+    }
+    await load();
   }
 
   Future<void> previousMonth() {

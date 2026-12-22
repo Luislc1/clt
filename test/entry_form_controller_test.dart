@@ -3,6 +3,7 @@ import 'package:clt/core/utils/dates.dart';
 import 'package:clt/data/repositories/category_repository.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/category.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/entry_draft.dart';
@@ -31,6 +32,14 @@ class _Entries extends Fake implements EntryRepository {
   }
 }
 
+class _Salaries extends Fake implements SalaryRepository {
+  final saved = <String, int>{};
+
+  @override
+  Future<void> set(DateTime date, int amountCents) async =>
+      saved[Dates.refMonth(date)] = amountCents;
+}
+
 class _Recurrences extends Fake implements RecurrenceRepository {
   final inserted = <Recurrence>[];
 
@@ -47,6 +56,7 @@ class _Recurrences extends Fake implements RecurrenceRepository {
 void main() {
   late _Entries entries;
   late _Recurrences recurrences;
+  late _Salaries salaries;
 
   Future<EntryFormController> controllerFor(EntryDraft draft) async {
     final c = EntryFormController(
@@ -54,6 +64,7 @@ void main() {
       categories: _Categories(),
       entries: entries,
       recurrences: recurrences,
+      salaries: salaries,
     );
     await c.init();
     return c;
@@ -62,6 +73,7 @@ void main() {
   setUp(() {
     entries = _Entries();
     recurrences = _Recurrences();
+    salaries = _Salaries();
   });
 
   test('voz: só valor, categoria e data são obrigatórios (sem produto e sem lugar)', () async {
@@ -210,5 +222,33 @@ void main() {
     expect(c.showPayment, isFalse);
     c = await controllerFor(EntryDraft(amountCents: 100, editingEntryId: 7));
     expect(c.showPayment, isFalse);
+  });
+
+  test('receita em Salário vira o salário do mês da data, não um lançamento', () async {
+    final c = await controllerFor(
+      EntryDraft(
+        type: EntryType.income,
+        amountCents: 450000,
+        categorySlug: 'salario',
+        date: DateTime(2026, 11, 30),
+        source: EntrySource.voice,
+      ),
+    );
+    expect(c.isSalary, isTrue);
+    expect(await c.confirm(), isTrue);
+    expect(salaries.saved, {'2026-11': 450000});
+    expect(entries.inserted, isEmpty);
+  });
+
+  test('editar um lançamento antigo de salário continua editando o lançamento', () async {
+    final c = await controllerFor(
+      EntryDraft(
+        type: EntryType.income,
+        amountCents: 100,
+        categorySlug: 'salario',
+        editingEntryId: 3,
+      ),
+    );
+    expect(c.isSalary, isFalse);
   });
 }

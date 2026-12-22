@@ -3,6 +3,7 @@ import 'package:clt/core/utils/money.dart';
 import 'package:clt/data/repositories/category_repository.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/category.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/entry_draft.dart';
@@ -47,6 +48,8 @@ class _Entries extends Fake implements EntryRepository {
 
 class _Recurrences extends Fake implements RecurrenceRepository {}
 
+class _Salaries extends Fake implements SalaryRepository {}
+
 void main() {
   late _Entries entries;
   late int saved;
@@ -62,6 +65,7 @@ void main() {
           Provider<CategoryRepository>.value(value: _Categories()),
           Provider<EntryRepository>.value(value: entries),
           Provider<RecurrenceRepository>.value(value: _Recurrences()),
+          Provider<SalaryRepository>.value(value: _Salaries()),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),

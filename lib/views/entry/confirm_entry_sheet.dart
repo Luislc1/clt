@@ -63,6 +63,7 @@ class ConfirmEntrySheet extends StatelessWidget {
       categories: c.read(),
       entries: c.read(),
       recurrences: c.read(),
+      salaries: c.read(),
     )..init(),
     child: _Card(onSaved: onSaved, onClose: onClose, onRecordAgain: onRecordAgain),
   );
@@ -159,6 +160,13 @@ class _Card extends StatelessWidget {
                 if (d.recurrence == RecurrenceKind.subscription ||
                     d.recurrence == RecurrenceKind.fixedBill)
                   _RecurrenceNote(controller: c),
+                if (c.isSalary)
+                  _Note(
+                    icon: Icons.payments_rounded,
+                    text:
+                        'Vira o salário de ${Dates.monthLabel(d.date ?? Dates.today()).toLowerCase()}'
+                        ' e substitui o valor informado antes.',
+                  ),
                 if (c.fromVoice)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -645,6 +653,26 @@ class _PaymentRowState extends State<_PaymentRow> {
       ],
     );
   }
+}
+
+/// Linha de aviso abaixo dos itens do card.
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: context.palette.accentText),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: context.text.bodyS)),
+      ],
+    ),
+  );
 }
 
 /// Uma linha avisando que vira lançamento mensal (a IA entendeu assinatura ou conta fixa).
