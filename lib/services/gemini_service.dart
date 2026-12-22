@@ -24,6 +24,12 @@ class GeminiException implements Exception {
   /// Detalhe técnico para diagnóstico (código HTTP e mensagem do Google), sem a chave.
   final String? detail;
 
+  /// Créditos pré-pagos da conta de cobrança esgotados (HTTP 402).
+  bool get isBillingError => statusCode == 402;
+
+  /// O usuário precisa trocar a chave (ou a conta dela): chave inválida ou sem créditos.
+  bool get needsNewKey => isAuthError || isBillingError;
+
   @override
   String toString() => 'GeminiException($statusCode): $userMessage';
 }
@@ -64,13 +70,40 @@ class GeminiService {
     'x-goog-api-key': apiKey,
   };
 
-  /// Testa a chave listando modelos (RF-01).
-  Future<void> testKey(String apiKey) async {
+  /// Testa a chave listando modelos (RF-01). Com [model], faz também uma chamada mínima
+  /// para pegar créditos esgotados (HTTP 402), que a listagem de modelos não acusa.
+  /// Outros erros dessa chamada (modelo errado, cota) não impedem salvar a chave.
+  Future<void> testKey(String apiKey, {String? model}) async {
     final res = await _send(
       () => _client.get(Uri.parse('$_base/models?pageSize=1'), headers: _headers(apiKey)),
       apiKey,
     );
     _throwIfError(res, apiKey);
+    if (model == null || model.trim().isEmpty) return;
+
+    final modelId = model.trim().replaceFirst(RegExp(r'^models/'), '');
+    try {
+      final probe = await _send(
+        () => _client.post(
+          Uri.parse('$_base/models/$modelId:generateContent'),
+          headers: _headers(apiKey),
+          body: jsonEncode({
+            'contents': [
+              {
+                'role': 'user',
+                'parts': [
+                  {'text': 'Responda apenas: ok'},
+                ],
+              },
+            ],
+          }),
+        ),
+        apiKey,
+      );
+      if (probe.statusCode == 402 || _isAuthError(probe)) throw _errorFor(probe, apiKey);
+    } on GeminiException catch (e) {
+      if (e.needsNewKey) rethrow;
+    }
   }
 
   /// Transforma a frase transcrita num rascunho validado (RN-10).
@@ -291,6 +324,9 @@ class GeminiService {
       );
     }
     final message = switch (code) {
+      402 =>
+        'Os créditos da sua conta da API acabaram. Adicione créditos no AI Studio ou use '
+            'uma chave de um projeto sem cobrança (plano gratuito).',
       404 => 'Modelo indisponível. Troque o modelo em Ajustes.',
       429 => 'Limite de uso da API atingido. Tente mais tarde ou lance manualmente.',
       400 => 'A IA recusou o pedido. Tente de novo ou lance manualmente.',

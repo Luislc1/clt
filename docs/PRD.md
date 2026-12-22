@@ -239,6 +239,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 |---|---|
 | Reconhecimento de voz erra números ("cento e oitenta e dois e trinta") | A IA recebe o texto bruto e normaliza. A confirmação é obrigatória. |
 | Cota do plano gratuito do Gemini acaba | Mensagem clara e lançamento manual como alternativa. Modelo configurável. |
+| Créditos pré-pagos da conta paga acabam (HTTP 402): todas as chaves da conta param | Mensagem em português com o caminho: adicionar créditos ou usar chave de um projeto sem cobrança (plano gratuito). O teste da chave já acusa ao salvar. |
 | Nome de modelo do Gemini descontinuado | Modelo editável em Ajustes. Erro 404 mostra "Modelo indisponível, troque em Ajustes". |
 | Perda do aparelho apaga os dados | Backup/exportação planejado para a v1.1. |
 

@@ -130,7 +130,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
           if (v.needsApiKey)
             FilledButton(
               onPressed: () => nav.pop(VoiceSheetAction.apiKey),
-              child: const Text('Configurar chave'),
+              child: const Text('Trocar chave da API'),
             )
           else if (v.needsPermission)
             FilledButton(

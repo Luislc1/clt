@@ -168,7 +168,7 @@ class VoiceController extends ChangeNotifier {
       notifyListeners();
     } on GeminiException catch (e) {
       if (session != _session) return;
-      needsApiKey = e.isAuthError;
+      needsApiKey = e.needsNewKey;
       _setError(e.userMessage, detail: e.detail);
     } catch (e) {
       if (session != _session) return;

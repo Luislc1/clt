@@ -207,7 +207,7 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent`
 - Header: `x-goog-api-key: <chave do usuário>` (nunca na URL).
 - Modelo padrão: `gemini-3.5-flash-lite` (rápido e barato). Editável em Ajustes, porque os nomes mudam. Confira os disponíveis em ai.google.dev/gemini-api/docs/models.
-- Teste da chave: `GET https://generativelanguage.googleapis.com/v1beta/models` com o mesmo header.
+- Teste da chave: `GET https://generativelanguage.googleapis.com/v1beta/models` com o mesmo header, seguido de um `generateContent` mínimo com o modelo configurado. Só HTTP 402 (sem créditos) ou erro de chave nessa segunda chamada impede salvar; modelo errado ou cota não.
 - Saída estruturada: `generationConfig.responseMimeType = "application/json"` + um schema. Os formatos são tentados nesta ordem, e o que funcionar fica lembrado para as próximas falas (`GeminiOutputMode`):
   1. `responseJsonSchema` com JSON Schema padrão (`"type": ["string", "null"]` para campos opcionais);
   2. `responseSchema` no formato OpenAPI (tipos em maiúsculas, `nullable`), se o 1º voltar HTTP 400;
@@ -242,6 +242,7 @@ O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN
 | HTTP / caso | Mensagem ao usuário |
 |---|---|
 | 400 com "API key" / 401 / 403 | "Chave da API inválida ou sem permissão. Confira em Ajustes." |
+| 402 | "Os créditos da sua conta da API acabaram. Adicione créditos no AI Studio ou use uma chave de um projeto sem cobrança (plano gratuito)." + botão "Trocar chave da API" |
 | 400 nos três formatos | "A IA recusou o pedido. Tente de novo ou lance manualmente." |
 | 404 | "Modelo indisponível. Troque o modelo em Ajustes." |
 | 429 | "Limite de uso da API atingido. Tente mais tarde ou lance manualmente." |
@@ -282,5 +283,5 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/money_test.dart`: conversão de texto e número para centavos, formatação BRL, divisão de parcelas.
 - `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
 - `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
-- `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
+- `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
 - Rodar: `flutter test`.

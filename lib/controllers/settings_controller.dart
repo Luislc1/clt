@@ -50,7 +50,7 @@ class SettingsController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      await _gemini.testKey(key);
+      await _gemini.testKey(key, model: model);
       await _settings.saveApiKey(key);
       await _settings.setOnboardingDone();
       await load();

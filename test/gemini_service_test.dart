@@ -416,4 +416,51 @@ void main() {
     expect(GeminiService.extractJsonObject('sem json'), isNull);
     expect(GeminiService.extractJsonObject('{quebrado'), isNull);
   });
+
+  group('créditos esgotados (HTTP 402)', () {
+    const depleted =
+        '{"error":{"code":402,"status":"RESOURCE_EXHAUSTED","message":"Your prepayment credits are depleted."}}';
+
+    test('mensagem em português e pede outra chave, sem repetir a chamada', () async {
+      var calls = 0;
+      final service = GeminiService(
+        retryDelay: Duration.zero,
+        client: MockClient((_) async {
+          calls++;
+          return http.Response(depleted, 402);
+        }),
+      );
+      final e = await _parse(service) as GeminiException;
+      expect(calls, 1);
+      expect(e.isBillingError, isTrue);
+      expect(e.needsNewKey, isTrue);
+      expect(e.userMessage, contains('créditos da sua conta da API acabaram'));
+      expect(e.detail, startsWith('HTTP 402 RESOURCE_EXHAUSTED'));
+    });
+
+    test('testKey com modelo recusa chave sem créditos', () async {
+      final service = GeminiService(
+        client: MockClient(
+          (req) async => req.method == 'GET'
+              ? http.Response('{"models":[]}', 200)
+              : http.Response(depleted, 402),
+        ),
+      );
+      expect(
+        () => service.testKey(_key, model: 'gemini-3.5-flash-lite'),
+        throwsA(isA<GeminiException>().having((e) => e.isBillingError, 'isBillingError', true)),
+      );
+    });
+
+    test('testKey aceita a chave se o modelo estiver errado (troca em Ajustes)', () async {
+      final service = GeminiService(
+        client: MockClient(
+          (req) async => req.method == 'GET'
+              ? http.Response('{"models":[]}', 200)
+              : http.Response('{"error":{"code":404}}', 404),
+        ),
+      );
+      await service.testKey(_key, model: 'modelo-que-nao-existe');
+    });
+  });
 }
