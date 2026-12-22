@@ -61,10 +61,15 @@ class CltApp extends StatelessWidget {
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          // Barras do sistema acompanham o tema (a tela inicial não tem AppBar).
+          // Barras do sistema acompanham o tema. Tocar fora de um campo fecha o teclado
+          // em qualquer tela (botões e campos continuam recebendo o próprio toque).
           builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: AppTheme.overlayFor(Theme.of(context).brightness),
-            child: child!,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: child!,
+            ),
           ),
           home: const _Root(),
         ),
