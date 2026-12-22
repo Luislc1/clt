@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/home_controller.dart';
-import '../../controllers/theme_controller.dart';
+import '../../controllers/settings_controller.dart';
 import '../../controllers/voice_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -10,106 +10,143 @@ import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
 import '../../models/entry_draft.dart';
 import '../entry/confirm_entry_sheet.dart';
+import '../entry/manual_entry_view.dart';
 import '../history/history_view.dart';
 import '../investments/investments_view.dart';
 import '../recurrences/recurrences_view.dart';
 import '../settings/api_key_view.dart';
 import '../settings/settings_view.dart';
 import '../summary/category_summary_view.dart';
-import '../voice/voice_sheet.dart';
-import 'salary_sheet.dart';
-import '../widgets/category_chart.dart';
-import '../widgets/category_icon.dart';
+import '../voice/voice_view.dart';
+import '../widgets/bottom_nav.dart';
 import '../widgets/clt_logo.dart';
 import '../widgets/entry_tile.dart';
-import '../widgets/glass_card.dart';
 import '../widgets/mic_button.dart';
+import '../widgets/spend_card.dart';
+import '../widgets/ui.dart';
+import 'salary_sheet.dart';
 
-/// Início: saldo do mês, resumo por categoria, últimos lançamentos e botão de voz (RF-08).
+/// Início (mídia kit v2, "01 Início"): o que sobrou no mês em destaque, custos fixos,
+/// reserva, para onde foi o dinheiro e os lançamentos do dia. Microfone no centro da barra.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
   @override
   Widget build(BuildContext context) {
     final home = context.watch<HomeController>();
-    final listening = context.select<VoiceController, bool>((v) => v.state == VoiceState.listening);
+    final micState = context.select<VoiceController, MicState>(
+      (v) => switch (v.state) {
+        VoiceState.listening => MicState.recording,
+        VoiceState.processing => MicState.understanding,
+        _ => MicState.idle,
+      },
+    );
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: _HomeAppBar(home: home),
+      extendBody: true,
       body: SafeArea(
-        top: false,
         bottom: false,
         child: RefreshIndicator(
           onRefresh: home.refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 140),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 130),
             children: [
-              _SummaryCard(home: home),
-              if (home.byCategory.isNotEmpty) ...[
-                const SizedBox(height: 28),
-                _CategoryBreakdown(home: home),
-              ],
-              const SizedBox(height: 28),
-              _EntriesHeader(home: home),
-              const SizedBox(height: 8),
-              if (!home.loading && home.entries.isEmpty)
-                const _EmptyState()
-              else
-                for (final e in home.latest)
-                  EntryTile(
-                    entry: e,
-                    onTap: () => ConfirmEntrySheet.show(context, EntryDraft.fromEntry(e)),
-                    onDelete: () => home.delete(e.id!),
-                  ),
-              if (home.entries.length > HomeController.latestCount)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton(
-                    onPressed: () => HistoryView.open(context, month: home.month),
-                    child: Text('Ver todos os ${home.entries.length} lançamentos'),
-                  ),
+              _Header(home: home),
+              const SizedBox(height: 18),
+              _BalanceHero(home: home),
+              const SizedBox(height: 18),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _FixedCostsCard(home: home)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _ReserveCard(home: home)),
+                  ],
                 ),
+              ),
+              if (home.byCategory.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SpendCard(
+                  slices: SpendSlice.from(
+                    home.spendTop,
+                    otherCents: home.spendOtherCents,
+                    otherCount: home.spendOtherCount,
+                  ),
+                  totalCents: home.expenseTotalCents,
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const CategorySummaryView())),
+                ),
+              ],
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(child: Text('Lançamentos', style: context.text.h2)),
+                  if (home.entries.isNotEmpty)
+                    LinkText(
+                      'Ver todos',
+                      onTap: () => HistoryView.open(context, month: home.month),
+                    ),
+                ],
+              ),
+              if (!home.loading && home.entries.isEmpty)
+                _EmptyState(month: home.month)
+              else
+                for (final g in home.latestByDay) ...[
+                  const SizedBox(height: 12),
+                  SectionLabel(
+                    Dates.compactDay(g.date),
+                    trailing: Text(
+                      '${g.balanceCents < 0 ? '−' : '+'}${Money.formatPlain(g.balanceCents.abs())}',
+                      style: AppText.moneyS.copyWith(color: context.palette.textMuted),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final e in g.entries)
+                    EntryTile(
+                      entry: e,
+                      divider: dark,
+                      onTap: () => ManualEntryView.open(context, EntryDraft.fromEntry(e)),
+                      onDelete: () => home.delete(e.id!),
+                    ),
+                ],
             ],
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Investimentos',
-                icon: const Icon(Icons.savings_rounded),
-                color: context.palette.textSecondary,
-                iconSize: 26,
-                onPressed: () => InvestmentsView.open(context),
-              ),
-              const Spacer(),
-              MicButton(
-                listening: listening,
-                onHoldStart: () => _openVoice(context, hold: true),
-                onHoldEnd: () => context.read<VoiceController>().stopAndParse(),
-                onTap: () => _openVoice(context, hold: false),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Lançar manualmente',
-                icon: const Icon(Icons.add_rounded),
-                color: context.palette.textSecondary,
-                iconSize: 28,
-                onPressed: () => ConfirmEntrySheet.show(context, EntryDraft.manual(Dates.today())),
-              ),
-            ],
-          ),
+      bottomNavigationBar: AppBottomNav(
+        current: NavItem.home,
+        onSelect: (item) => _go(context, item),
+        mic: MicButton(
+          state: micState,
+          ringColor: context.palette.navFill,
+          onHoldStart: () => _openVoice(context, hold: true),
+          onHoldMove: (dx) => context.read<VoiceController>().setHoldDrag(dx),
+          onHoldEnd: () => context.read<VoiceController>().releaseHold(),
+          onTap: () => _openVoice(context, hold: false),
         ),
       ),
     );
   }
 
+  static void _go(BuildContext context, NavItem item) {
+    switch (item) {
+      case NavItem.home:
+        break;
+      case NavItem.fixed:
+        RecurrencesView.open(context);
+      case NavItem.reserve:
+        InvestmentsView.open(context);
+      case NavItem.settings:
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsView()));
+    }
+  }
+
   static bool _voiceOpen = false;
 
-  /// Fluxo de voz: checa chave e internet, grava, interpreta e confirma no mesmo card (RF-02).
+  /// Fluxo de voz: checa chave e internet, grava, interpreta e confirma (RF-02).
   static Future<void> _openVoice(BuildContext context, {required bool hold}) async {
     if (_voiceOpen) return;
     _voiceOpen = true;
@@ -134,8 +171,8 @@ class HomeView extends StatelessWidget {
         return;
       case VoicePrecheck.offline:
         if (!context.mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('Sem conexão: lance manualmente')));
-        await ConfirmEntrySheet.show(context, EntryDraft.manual(Dates.today()));
+        messenger.showSnackBar(const SnackBar(content: Text('Sem conexão: lance digitando')));
+        await ManualEntryView.open(context, EntryDraft.manual(Dates.today()));
         return;
       case VoicePrecheck.ok:
         break;
@@ -143,243 +180,114 @@ class HomeView extends StatelessWidget {
     if (!context.mounted) return;
 
     voice.start(hold: hold);
-    final result = await showModalBottomSheet<VoiceSheetAction>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: false,
-      enableDrag: false,
-      builder: (_) => const VoiceSheet(),
-    );
+    final result = await VoiceView.open(context);
     if (!context.mounted) return;
 
     final said = voice.transcript.trim();
     final draft = voice.draft;
     voice.reset();
-    if (result == VoiceSheetAction.saved && draft != null) {
-      ConfirmEntrySheet.notifySaved(context, draft);
-    } else if (result == VoiceSheetAction.manual) {
-      // Mantém o que foi dito como referência no lançamento manual (RF-11).
-      final draft = EntryDraft.manual(Dates.today())..transcript = said.isEmpty ? null : said;
-      await ConfirmEntrySheet.show(context, draft);
-    } else if (result == VoiceSheetAction.apiKey) {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApiKeyView()));
+    switch (result) {
+      case VoiceResult.saved when draft != null:
+        ConfirmEntrySheet.notifySaved(context, draft);
+      case VoiceResult.manual:
+        // Mantém o que foi dito como referência no lançamento digitado (RF-11).
+        final manual = EntryDraft.manual(Dates.today())..transcript = said.isEmpty ? null : said;
+        await ManualEntryView.open(context, manual);
+      case VoiceResult.apiKey:
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApiKeyView()));
+      default:
+        break;
     }
   }
 }
 
-/// AppBar da tela inicial: moeda, seletor de mês, tema e ajustes.
-class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _HomeAppBar({required this.home});
-  final HomeController home;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.watch<ThemeController>();
-    return AppBar(
-      leadingWidth: 48,
-      leading: const Padding(
-        padding: EdgeInsets.only(left: 16),
-        child: Center(child: CltSymbol(size: 28)),
-      ),
-      titleSpacing: 0,
-      title: Row(
-        children: [
-          IconButton(
-            tooltip: 'Mês anterior',
-            onPressed: home.previousMonth,
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
-          // Diminui a fonte em vez de cortar o nome do mês em telas estreitas.
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(Dates.monthLabel(home.month), style: context.text.h3, maxLines: 1),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Próximo mês',
-            onPressed: home.isCurrentMonth ? null : home.nextMonth,
-            icon: const Icon(Icons.chevron_right_rounded),
-          ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          tooltip: theme.isDark ? 'Usar tema claro' : 'Usar tema escuro',
-          onPressed: theme.toggle,
-          icon: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            transitionBuilder: (child, anim) => RotationTransition(
-              turns: Tween(begin: 0.75, end: 1.0).animate(anim),
-              child: FadeTransition(opacity: anim, child: child),
-            ),
-            child: Icon(
-              theme.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              key: ValueKey(theme.isDark),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Ajustes',
-          icon: const Icon(Icons.tune_rounded),
-          onPressed: () =>
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsView())),
-        ),
-        const SizedBox(width: 6),
-      ],
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.home});
-  final HomeController home;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = home.summary;
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Saldo do mês', style: context.text.bodyS),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(Money.format(s.balanceCents), style: context.text.moneyXL),
-          ),
-          const SizedBox(height: 14),
-          _SalaryRow(home: home),
-          if (s.incomeCents > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Outras entradas',
-                      style: context.text.bodyS.copyWith(
-                        fontSize: 12,
-                        color: context.palette.textMuted,
-                      ),
-                    ),
-                  ),
-                  MoneyText(
-                    '+ ${Money.formatPlain(s.incomeCents)}',
-                    isExpense: false,
-                    style: AppText.moneyS,
-                  ),
-                ],
-              ),
-            ),
-          if (s.reserveCents != 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.reserveCents > 0 ? 'Guardado na reserva' : 'Retirado da reserva',
-                      style: context.text.bodyS.copyWith(
-                        fontSize: 12,
-                        color: context.palette.textMuted,
-                      ),
-                    ),
-                  ),
-                  MoneyText(
-                    '${s.reserveCents > 0 ? '−' : '+'} ${Money.formatPlain(s.reserveCents.abs())}',
-                    isExpense: s.reserveCents > 0,
-                    style: AppText.moneyS,
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _Pill(
-                  label: 'Custos fixos',
-                  value: '− ${Money.formatPlain(home.fixedCostsCents)}',
-                  isExpense: true,
-                  onTap: () => RecurrencesView.open(context),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Pill(
-                  label: 'Saídas',
-                  value: '− ${Money.formatPlain(s.expenseCents)}',
-                  isExpense: true,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Salário do mês exibido. Sem salário (mês novo), convida a informar.
-class _SalaryRow extends StatelessWidget {
-  const _SalaryRow({required this.home});
+/// Moeda, "Boa tarde, Luis", o mês (toque para escolher) e o "+".
+class _Header extends StatelessWidget {
+  const _Header({required this.home});
   final HomeController home;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final salary = home.summary.salaryCents;
-    final month = Dates.monthLabel(home.month).split(' ').first.toLowerCase();
-    return Material(
-      color: p.shade,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => SalarySheet.show(context),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-          child: Row(
+    final name = context.select<SettingsController, String?>((s) => s.userName);
+    final greeting = greetingFor(DateTime.now());
+    return Row(
+      children: [
+        const CltSymbol(size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.payments_rounded,
-                size: 20,
-                color: salary == null ? p.accentText : p.income,
+              Text(
+                name == null ? greeting : '$greeting, $name',
+                style: AppText.bodyM.copyWith(color: p.textSecondary, height: 1.2),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: salary == null
-                    ? Text(
-                        'Informar salário de $month',
-                        style: context.text.bodyM.copyWith(
-                          color: p.accentText,
-                          fontWeight: FontWeight.w600,
+              Semantics(
+                button: true,
+                hint: 'Escolher o mês',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _pickMonth(context, home),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(Dates.monthTitle(home.month), style: context.text.title),
                         ),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Salário de $month',
-                            style: context.text.bodyS.copyWith(fontSize: 12, color: p.textMuted),
-                          ),
-                          MoneyText(
-                            '+ ${Money.formatPlain(salary)}',
-                            isExpense: false,
-                            style: AppText.moneyM,
-                          ),
-                        ],
                       ),
+                      const SizedBox(width: 2),
+                      Icon(Icons.keyboard_arrow_down_rounded, color: p.textPrimary, size: 22),
+                    ],
+                  ),
+                ),
               ),
-              Icon(
-                salary == null ? Icons.chevron_right_rounded : Icons.edit_rounded,
-                size: 18,
-                color: p.textMuted,
+            ],
+          ),
+        ),
+        CircleIconButton(
+          icon: Icons.add_rounded,
+          tooltip: 'Lançar digitando',
+          onPressed: () => ManualEntryView.open(context, EntryDraft.manual(Dates.today())),
+        ),
+      ],
+    );
+  }
+
+  /// Os últimos 12 meses, para ver um mês passado.
+  static Future<void> _pickMonth(BuildContext context, HomeController home) {
+    final current = Dates.firstDayOfMonth(Dates.today());
+    final months = [for (var i = 0; i < 12; i++) Dates.addMonths(current, -i)];
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mês', style: sheet.text.h2),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final m in months)
+                    ChoiceChip(
+                      label: Text(Dates.monthTitle(m)),
+                      selected: Dates.refMonth(m) == Dates.refMonth(home.month),
+                      onSelected: (_) {
+                        Navigator.of(sheet).pop();
+                        home.setMonth(m);
+                      },
+                    ),
+                ],
               ),
             ],
           ),
@@ -389,124 +297,365 @@ class _SalaryRow extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.value, required this.isExpense, this.onTap});
-  final String label;
-  final String value;
-  final bool isExpense;
-
-  /// Com toque, a pílula ganha uma seta (ex.: Custos fixos abre a tela deles).
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: context.palette.shade,
-    borderRadius: BorderRadius.circular(14),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: context.text.bodyS.copyWith(
-                      fontSize: 12,
-                      color: context.palette.textMuted,
-                    ),
-                  ),
-                ),
-                if (onTap != null)
-                  Icon(Icons.chevron_right_rounded, size: 16, color: context.palette.textMuted),
-              ],
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: MoneyText(value, isExpense: isExpense, style: AppText.moneyM),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Gráfico "onde mais gastei": até 8 barras (7 maiores + "Outras" quando há mais).
-class _CategoryBreakdown extends StatelessWidget {
-  const _CategoryBreakdown({required this.home});
+/// O número da tela: quanto sobrou no mês, com Entrou, Saiu e Guardou embaixo.
+class _BalanceHero extends StatelessWidget {
+  const _BalanceHero({required this.home});
   final HomeController home;
-
-  void _openAll(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategorySummaryView()));
 
   @override
   Widget build(BuildContext context) {
-    final hasMore = home.otherCategoriesCount > 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('Gastos por categoria', style: context.text.h3)),
-            if (hasMore)
-              TextButton(onPressed: () => _openAll(context), child: const Text('Ver todas')),
-          ],
+    final p = context.palette;
+    final s = home.summary;
+    final balance = s.balanceCents;
+    final monthName = Dates.monthName(home.month);
+    final comparison = home.expenseComparison;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    final Widget? pill = s.salaryCents == null && home.isCurrentMonth
+        ? _HeroPill(
+            icon: Icons.add_rounded,
+            text: 'Informar salário de $monthName',
+            onTap: () => SalarySheet.show(context),
+          )
+        : comparison == null
+        ? null
+        : _HeroPill(
+            icon: comparison.less ? Icons.trending_down_rounded : Icons.trending_up_rounded,
+            text:
+                'Você gastou ${comparison.percent}% ${comparison.less ? 'menos' : 'mais'} '
+                'que em ${Dates.monthName(Dates.addMonths(home.month, -1))}',
+          );
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.heroTop, p.heroBottom],
         ),
-        const SizedBox(height: 8),
-        CategoryBarsCard(
-          totals: home.topCategories,
-          totalCents: home.expenseTotalCents,
-          otherCents: home.otherCategoriesCents,
-          otherCount: home.otherCategoriesCount,
-          onOpenCategory: (c) =>
-              HistoryView.open(context, month: home.month, categoryId: c.categoryId),
-          onOpenOther: () => _openAll(context),
+        border: dark ? Border.all(color: p.heroMiniBorder) : null,
+        boxShadow: [
+          BoxShadow(
+            color: dark ? Colors.black : AppColors.gold.withValues(alpha: 0.32),
+            blurRadius: 30,
+            spreadRadius: -6,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: HeroRings(
+        color: p.heroRing,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                balance < 0 ? 'Faltou em $monthName' : 'Sobrou em $monthName',
+                style: AppText.bodyL.copyWith(
+                  fontSize: 14,
+                  color: p.heroLabel,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${balance < 0 ? '−' : ''}${Money.format(balance.abs())}',
+                  style: AppText.moneyHero.copyWith(color: p.heroText),
+                ),
+              ),
+              if (pill != null) ...[const SizedBox(height: 10), pill],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MiniStat(
+                      label: 'Entrou',
+                      value: '+${Money.formatShort(home.incomeTotalCents)}',
+                      color: p.income,
+                      onTap: () => SalarySheet.show(context),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MiniStat(
+                      label: 'Saiu',
+                      value: '−${Money.formatShort(s.expenseCents)}',
+                      color: p.expense,
+                      onTap: () => HistoryView.open(context, month: home.month),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MiniStat(
+                      label: 'Guardou',
+                      value: Money.formatShort(s.reserveCents.abs()),
+                      color: p.heroText,
+                      onTap: () => InvestmentsView.open(context),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _EntriesHeader extends StatelessWidget {
-  const _EntriesHeader({required this.home});
-  final HomeController home;
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.icon, required this.text, this.onTap});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: Text('Lançamentos', style: context.text.h3)),
-      if (home.entries.isNotEmpty)
-        TextButton(
-          onPressed: () => HistoryView.open(context, month: home.month),
-          child: const Text('Histórico'),
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: onTap != null,
+      child: Material(
+        color: p.heroPill,
+        borderRadius: BorderRadius.circular(99),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(99),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: p.heroLabel),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    text,
+                    style: AppText.bodyS.copyWith(
+                      color: p.heroLabel,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+/// Entrou / Saiu / Guardou: valores sem "R$" (o "R$" fica no número grande).
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 40),
-    child: Column(
-      children: [
-        CltSymbol(size: 44, color: context.palette.textMuted),
-        const SizedBox(height: 12),
-        Text(
-          'Nenhum lançamento neste mês.\nSegure o microfone e fale um gasto.',
-          style: context.text.bodyS,
-          textAlign: TextAlign.center,
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: p.heroMini,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: p.heroMiniBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppText.caption.copyWith(color: p.textSecondary)),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value, style: AppText.moneyM.copyWith(fontSize: 13, color: color)),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// Cartão pequeno: ícone com o tom, rótulo, valor e uma linha embaixo.
+class _SmallCard extends StatelessWidget {
+  const _SmallCard({
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.value,
+    required this.footer,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final CategoryTone tone;
+  final String label;
+  final Widget value;
+  final Widget footer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    onTap: onTap,
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconTile(icon: icon, background: tone.tint, foreground: tone.icon, size: 36),
+        const SizedBox(height: 12),
+        Text(label, style: AppText.bodyS.copyWith(color: context.palette.textSecondary)),
+        const SizedBox(height: 1),
+        value,
+        const Spacer(),
+        const SizedBox(height: 8),
+        footer,
       ],
     ),
   );
+}
+
+class _FixedCostsCard extends StatelessWidget {
+  const _FixedCostsCard({required this.home});
+  final HomeController home;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final tone = p.tone('moradia');
+    final next = home.nextCharge;
+    return _SmallCard(
+      icon: Icons.calendar_today_outlined,
+      tone: tone,
+      label: 'Custos fixos',
+      onTap: () => RecurrencesView.open(context),
+      value: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text.rich(
+          TextSpan(
+            text: Money.formatPlain(home.fixedCostsCents),
+            style: AppText.moneyL.copyWith(color: p.textPrimary),
+            children: [
+              TextSpan(
+                text: '/mês',
+                style: AppText.moneyS.copyWith(fontSize: 10, color: p.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
+      footer: Text(
+        next == null
+            ? 'Nenhum ainda'
+            : 'Próximo: ${next.recurrence.description}, dia ${next.date.day}',
+        style: AppText.caption.copyWith(
+          color: next == null ? p.textMuted : tone.icon,
+          fontWeight: FontWeight.w600,
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+class _ReserveCard extends StatelessWidget {
+  const _ReserveCard({required this.home});
+  final HomeController home;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final tone = p.tone('mercado');
+    final months = home.reserveMonths;
+    final progress = home.reserveProgress;
+    return _SmallCard(
+      icon: Icons.savings_outlined,
+      tone: tone,
+      label: 'Reserva',
+      onTap: () => InvestmentsView.open(context),
+      value: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          months == null ? Money.formatShort(home.reserveTotalCents) : monthsLabel(months),
+          style: AppText.moneyL.copyWith(color: p.textPrimary),
+        ),
+      ),
+      footer: progress == null
+          ? Text(
+              home.reserveTotalCents > 0 ? 'Guardado' : 'Toque para guardar',
+              style: AppText.caption.copyWith(color: p.textMuted, fontWeight: FontWeight.w600),
+            )
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: ThinProgress(
+                value: progress,
+                color: tone.strong,
+                track: p.surfaceRaised,
+                semanticsLabel: 'Meta de 6 meses da reserva',
+              ),
+            ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.month});
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: DashedBox(
+        child: Row(
+          children: [
+            CltSymbol(size: 40, color: p.textMuted),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Nada lançado em ${Dates.monthName(month)}',
+                    style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Segure o microfone e fale: “gastei 45 no posto”.',
+                    style: context.text.bodyM.copyWith(color: p.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

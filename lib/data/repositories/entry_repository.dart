@@ -11,7 +11,7 @@ class EntryRepository {
   final Database _db;
 
   static const _select = '''
-    SELECT e.*, c.name AS category_name, c.icon AS category_icon,
+    SELECT e.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug,
            r.total_installments AS total_installments
     FROM entries e
     JOIN categories c ON c.id = e.category_id

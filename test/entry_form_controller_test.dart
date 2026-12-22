@@ -50,11 +50,14 @@ class _Reserve extends Fake implements ReserveRepository {
   @override
   Future<int> total() async => current;
   @override
-  Future<void> deposit(int cents, DateTime date, {String? note}) async => calls.add('+$cents');
+  Future<void> deposit(int cents, DateTime date, {String? note, bool byVoice = false}) async =>
+      calls.add('+$cents${byVoice ? ' voz' : ''}');
   @override
-  Future<void> withdraw(int cents, DateTime date, {String? note}) async => calls.add('-$cents');
+  Future<void> withdraw(int cents, DateTime date, {String? note, bool byVoice = false}) async =>
+      calls.add('-$cents${byVoice ? ' voz' : ''}');
   @override
-  Future<void> setTotal(int cents, DateTime date) async => calls.add('=$cents');
+  Future<void> setTotal(int cents, DateTime date, {bool byVoice = false}) async =>
+      calls.add('=$cents${byVoice ? ' voz' : ''}');
 }
 
 class _Recurrences extends Fake implements RecurrenceRepository {
@@ -249,7 +252,7 @@ void main() {
     expect(recurrences.inserted, isEmpty);
   });
 
-  test('assinatura, receita e edição não mostram a linha Pagamento', () async {
+  test('assinatura mostra Pagamento como "Todo mês"; receita e edição não mostram', () async {
     var c = await controllerFor(
       EntryDraft(
         amountCents: 100,
@@ -257,7 +260,8 @@ void main() {
         recurrence: RecurrenceKind.subscription,
       ),
     );
-    expect(c.showPayment, isFalse);
+    expect(c.showPayment, isTrue);
+    expect(c.paymentMode, PaymentMode.monthly);
     c = await controllerFor(EntryDraft(amountCents: 100, type: EntryType.income));
     expect(c.showPayment, isFalse);
     c = await controllerFor(EntryDraft(amountCents: 100, editingEntryId: 7));
@@ -349,7 +353,7 @@ void main() {
       expect(c.errors, isEmpty);
       expect(c.draft.date, Dates.today());
       expect(await c.confirm(), isTrue);
-      expect(reserve.calls, ['+50000']);
+      expect(reserve.calls, ['+50000 voz']); // o histórico mostra "por voz"
       expect(entries.inserted, isEmpty);
     });
 
@@ -365,7 +369,7 @@ void main() {
       await c.confirm();
       c.setReserveMove(ReserveMove.adjust);
       await c.confirm();
-      expect(reserve.calls, ['-20000', '=20000']);
+      expect(reserve.calls, ['-20000 voz', '=20000 voz']);
     });
   });
 }

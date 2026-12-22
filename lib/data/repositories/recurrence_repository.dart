@@ -17,7 +17,7 @@ class RecurrenceRepository {
   final RecurrenceEngine engine;
 
   static const _select = '''
-    SELECT r.*, c.name AS category_name, c.icon AS category_icon
+    SELECT r.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug
     FROM recurrences r JOIN categories c ON c.id = r.category_id
   ''';
 

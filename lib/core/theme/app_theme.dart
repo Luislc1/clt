@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_text.dart';
 
-/// Temas do CLT: claro (padrão) e escuro, montados da mesma [AppPalette].
+/// Temas do CLT (mídia kit v2): claro (padrão) e escuro "black piano", da mesma [AppPalette].
 class AppTheme {
   AppTheme._();
 
   static ThemeData light() => _build(AppPalette.light, Brightness.light);
   static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
+
+  /// Raio dos botões grandes.
+  static const buttonRadius = 18.0;
 
   /// Barra de status e de navegação do sistema combinando com o tema.
   static SystemUiOverlayStyle overlayFor(Brightness b) {
@@ -19,31 +22,47 @@ class AppTheme {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: icons,
       statusBarBrightness: b, // iOS: brilho do fundo, não dos ícones
-      systemNavigationBarColor: p.background,
+      systemNavigationBarColor: p.navFill,
       systemNavigationBarIconBrightness: icons,
     );
   }
+
+  /// Barras do sistema sobre a tela de gravação (sempre escura).
+  static const voiceOverlay = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: AppColors.voiceBackground,
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
 
   static ThemeData _build(AppPalette p, Brightness b) {
     final isDark = b == Brightness.dark;
     final scheme = ColorScheme(
       brightness: b,
-      // No claro, o ouro puro some no branco: texto e destaques usam o ouro escuro.
-      primary: isDark ? p.accent : p.accentText,
-      onPrimary: isDark ? p.onAccent : Colors.white,
+      // Destaques do Material (calendário, seleção): tinta no claro, ouro no escuro.
+      primary: isDark ? p.accent : p.ink,
+      onPrimary: isDark ? p.onAccent : p.onInk,
       secondary: p.accent,
       onSecondary: p.onAccent,
       surface: p.surface,
       onSurface: p.textPrimary,
       onSurfaceVariant: p.textSecondary,
       surfaceContainerHighest: p.surfaceRaised,
+      surfaceContainerHigh: p.surface,
+      surfaceContainer: p.surface,
       error: p.danger,
       onError: Colors.white,
-      outline: p.glassBorder,
+      outline: p.border,
       outlineVariant: p.divider,
     );
     final t = AppTextStyles(p);
-    final radius = BorderRadius.circular(14);
+    final radius = BorderRadius.circular(buttonRadius);
+    final fieldRadius = BorderRadius.circular(16);
+    OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: fieldRadius,
+      borderSide: BorderSide(color: c, width: w),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -54,14 +73,14 @@ class AppTheme {
       canvasColor: p.background,
       fontFamily: AppText.body,
       dividerColor: p.divider,
-      dividerTheme: DividerThemeData(color: p.divider),
+      dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: p.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: t.h3,
+        titleTextStyle: t.h2,
         foregroundColor: p.textPrimary,
         systemOverlayStyle: overlayFor(b),
       ),
@@ -75,134 +94,158 @@ class AppTheme {
         labelSmall: t.label,
       ),
       iconTheme: IconThemeData(color: p.textPrimary),
+      // Principal: amarelo da moeda. Desativado: cinza, com o texto dizendo o que falta.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: p.accent,
           foregroundColor: p.onAccent,
-          disabledBackgroundColor: p.surfaceRaised,
+          disabledBackgroundColor: p.surfaceDisabled,
           disabledForegroundColor: p.textMuted,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(54),
           textStyle: AppText.button,
           shape: RoundedRectangleBorder(borderRadius: radius),
+          elevation: 0,
         ),
       ),
+      // Secundário: fundo claro com borda.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: p.textPrimary,
-          backgroundColor: p.glassFill,
-          side: BorderSide(color: p.glassBorder),
-          minimumSize: const Size.fromHeight(52),
+          backgroundColor: p.surface,
+          disabledForegroundColor: p.textMuted,
+          side: BorderSide(color: p.border),
+          minimumSize: const Size.fromHeight(54),
           textStyle: AppText.button,
           shape: RoundedRectangleBorder(borderRadius: radius),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: p.accentText, minimumSize: const Size(44, 44)),
+        style: TextButton.styleFrom(
+          foregroundColor: p.accentText,
+          minimumSize: const Size(44, 44),
+          textStyle: AppText.bodyM.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          foregroundColor: p.textPrimary,
-          selectedBackgroundColor: p.accent,
-          selectedForegroundColor: p.onAccent,
-          side: BorderSide(color: p.glassBorder),
+          backgroundColor: p.surfaceRaised,
+          foregroundColor: p.textSecondary,
+          selectedBackgroundColor: p.ink,
+          selectedForegroundColor: p.onInk,
+          side: BorderSide(color: p.border),
           minimumSize: const Size(44, 46),
-          textStyle: AppText.bodyM.copyWith(fontWeight: FontWeight.w500),
+          textStyle: AppText.bodyM.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: p.glassFill,
+        fillColor: p.surfaceRaised,
         labelStyle: t.bodyS,
-        floatingLabelStyle: TextStyle(color: p.accentText),
-        hintStyle: t.bodyS,
+        floatingLabelStyle: TextStyle(color: p.textSecondary),
+        hintStyle: t.bodyM.copyWith(color: p.textMuted),
         helperStyle: t.bodyS.copyWith(fontSize: 12),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: p.glassBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: p.glassBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: p.accentText),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: p.expense),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: p.expense, width: 1.5),
-        ),
-        errorStyle: TextStyle(color: p.expense),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        border: field(Colors.transparent),
+        enabledBorder: field(Colors.transparent),
+        focusedBorder: field(isDark ? p.accent : p.ink, 1.5),
+        errorBorder: field(p.alertBorder),
+        focusedErrorBorder: field(p.alertText, 1.5),
+        errorStyle: TextStyle(color: p.alertText),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: p.accentText,
-        selectionHandleColor: p.accentText,
+        cursorColor: isDark ? p.accent : AppColors.goldDeep,
+        selectionHandleColor: isDark ? p.accent : AppColors.goldDeep,
         selectionColor: p.accent.withValues(alpha: 0.4),
       ),
+      // Chips: selecionado em tinta com texto branco; os outros brancos com borda.
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.transparent,
-        selectedColor: p.accent,
-        side: BorderSide(color: p.glassBorder),
-        labelStyle: AppText.bodyS.copyWith(color: p.textPrimary),
-        secondaryLabelStyle: AppText.bodyS.copyWith(color: p.onAccent, fontWeight: FontWeight.w600),
+        color: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.ink : p.surface,
+        ),
+        side: WidgetStateBorderSide.resolveWith(
+          (s) => BorderSide(color: s.contains(WidgetState.selected) ? p.ink : p.border),
+        ),
+        labelStyle: AppText.bodyL.copyWith(
+          color: p.textPrimary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        secondaryLabelStyle: AppText.bodyL.copyWith(
+          color: p.onInk,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         shape: const StadiumBorder(),
         showCheckmark: false,
       ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAccent : p.textMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.surfaceRaised,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.border,
+        ),
+      ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.accent : Colors.transparent,
+          (s) => s.contains(WidgetState.selected) ? p.ink : Colors.transparent,
         ),
-        checkColor: WidgetStatePropertyAll(p.onAccent),
+        checkColor: WidgetStatePropertyAll(p.onInk),
         side: BorderSide(color: p.textMuted, width: 1.5),
       ),
-      // Barras: ouro da moeda (no claro, o tom do aro, que aparece sobre o cinza).
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: isDark ? p.accent : AppColors.goldDeep,
+        color: isDark ? p.accent : p.ink,
         linearTrackColor: p.surfaceRaised,
+        circularTrackColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: t.h3,
         contentTextStyle: AppText.bodyM.copyWith(color: p.textSecondary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       datePickerTheme: DatePickerThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         headerBackgroundColor: p.surface,
         headerForegroundColor: p.textPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: p.surface,
         surfaceTintColor: Colors.transparent,
         textStyle: t.bodyM,
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(borderRadius: fieldRadius),
       ),
-      // Aviso flutuante invertido: escuro no tema claro, folha no tema escuro.
+      // Aviso flutuante no cartão escuro (tinta no claro).
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? p.surfaceRaised : AppPalette.dark.surface,
-        contentTextStyle: AppText.bodyM.copyWith(color: AppPalette.dark.textPrimary),
+        backgroundColor: p.night,
+        contentTextStyle: AppText.bodyM.copyWith(color: p.onNight, fontWeight: FontWeight.w500),
         actionTextColor: AppColors.gold,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: RoundedRectangleBorder(borderRadius: fieldRadius),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: isDark ? Colors.black54 : Colors.black38,
+        modalBarrierColor: isDark ? Colors.black87 : const Color(0x6610201A),
+        dragHandleColor: p.border,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: p.textSecondary,
+        titleTextStyle: t.bodyM.copyWith(fontWeight: FontWeight.w600),
+        subtitleTextStyle: t.bodyS,
       ),
     );
   }

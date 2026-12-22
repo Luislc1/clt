@@ -6,7 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../models/ai_config.dart';
 import '../widgets/clt_logo.dart';
-import '../widgets/glass_card.dart';
+import '../widgets/ui.dart';
 
 /// Configurar IA: escolher o provedor (Gemini, OpenAI ou compatível, Claude) e colar a
 /// chave dele (RF-01, RF-14). A chave é testada antes de salvar.
@@ -68,16 +68,16 @@ class _ApiKeyViewState extends State<ApiKeyView> {
     final s = context.watch<SettingsController>();
     final p = _provider;
     return Scaffold(
-      appBar: widget.isOnboarding ? null : AppBar(title: const Text('Chave da API')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          padding: EdgeInsets.fromLTRB(24, widget.isOnboarding ? 24 : 0, 24, 32),
           children: [
             if (widget.isOnboarding) ...[
               const Align(alignment: Alignment.centerLeft, child: CltLogo(height: 36)),
               const SizedBox(height: 40),
-            ],
-            Text('Configurar IA', style: context.text.h1),
+            ] else
+              const _BackOnly(),
+            Text('Configurar IA', style: context.text.title),
             const SizedBox(height: 12),
             Text(
               'O CLT usa uma IA para entender o que você fala. Escolha o serviço e use a sua '
@@ -85,22 +85,19 @@ class _ApiKeyViewState extends State<ApiKeyView> {
               style: context.text.bodyL.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: 20),
-            SegmentedButton<AiProvider>(
-              segments: [
-                for (final v in AiProvider.values) ButtonSegment(value: v, label: Text(v.label)),
-              ],
-              selected: {p},
-              onSelectionChanged: s.saving
-                  ? null
-                  : (sel) {
-                      s.clearError();
-                      setState(() => _provider = sel.first);
-                    },
-              showSelectedIcon: false,
+            PillSegmented<AiProvider>(
+              track: context.palette.surface,
+              options: [for (final v in AiProvider.values) (v, v.label)],
+              selected: p,
+              onChanged: (v) {
+                if (s.saving) return;
+                s.clearError();
+                setState(() => _provider = v);
+              },
             ),
             const SizedBox(height: 16),
-            GlassCard(
-              padding: const EdgeInsets.all(18),
+            AppCard(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -171,4 +168,25 @@ class _ApiKeyViewState extends State<ApiKeyView> {
       ),
     );
   }
+}
+
+/// Só a seta de voltar, alinhada à esquerda, acima do título grande.
+class _BackOnly extends StatelessWidget {
+  const _BackOnly();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: Transform.translate(
+        offset: const Offset(-12, 0),
+        child: IconButton(
+          tooltip: 'Voltar',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        ),
+      ),
+    ),
+  );
 }

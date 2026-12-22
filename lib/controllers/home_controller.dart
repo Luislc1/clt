@@ -8,8 +8,24 @@ import '../data/repositories/salary_repository.dart';
 import '../models/entry.dart';
 import '../models/recurrence.dart';
 import '../models/summary.dart';
+import 'history_controller.dart' show DayGroup;
 
-/// Tela inicial: saldo do mês, últimos lançamentos e resumo por categoria (RF-08, RF-10).
+/// Próxima cobrança de um custo fixo ("Próximo: Aluguel, dia 10").
+class NextCharge {
+  const NextCharge(this.recurrence, this.date);
+  final Recurrence recurrence;
+  final DateTime date;
+}
+
+/// Gastos de agora comparados com o mês anterior ("Você gastou 18% menos que em novembro").
+class ExpenseComparison {
+  const ExpenseComparison({required this.percent, required this.less});
+  final int percent;
+  final bool less;
+}
+
+/// Tela inicial: o que sobrou no mês, custos fixos, reserva, para onde foi o dinheiro e os
+/// últimos lançamentos (RF-08, RF-10).
 class HomeController extends ChangeNotifier {
   HomeController(this._entries, this._recurrences, this._salaries, this._reserve);
 
@@ -21,33 +37,100 @@ class HomeController extends ChangeNotifier {
   /// Quantos lançamentos a tela inicial mostra antes do "Ver todos".
   static const latestCount = 8;
 
+  /// Fatias de "Para onde foi": até 5 categorias; com mais, as 4 maiores e "Outras".
+  static const spendSlices = 5;
+
+  /// Meta comum de reserva: 6 meses de custos fixos (a mesma da tela Reserva).
+  static const reserveGoalMonths = 6;
+
   DateTime month = Dates.firstDayOfMonth(Dates.today());
   MonthSummary summary = MonthSummary.empty;
   List<Entry> entries = const [];
   List<CategoryTotal> byCategory = const [];
 
-  /// Soma mensal dos custos fixos ativos (assinaturas, contas fixas e parcelas).
-  int fixedCostsCents = 0;
+  /// Custos fixos ativos (assinaturas, contas fixas e parcelas).
+  List<Recurrence> fixedCosts = const [];
+
+  /// Saídas do mês anterior ao exibido, para a comparação.
+  int previousExpenseCents = 0;
+
+  /// Total guardado na reserva de emergência (todos os meses).
+  int reserveTotalCents = 0;
   bool loading = true;
 
   bool get isCurrentMonth => Dates.refMonth(month) == Dates.refMonth(Dates.today());
 
+  /// Soma mensal dos custos fixos ativos.
+  int get fixedCostsCents => fixedCosts.fold(0, (sum, r) => sum + r.amountCents);
+
+  /// Salário + outras entradas do mês ("Entrou").
+  int get incomeTotalCents => (summary.salaryCents ?? 0) + summary.incomeCents;
+
   List<Entry> get latest => entries.take(latestCount).toList();
+
+  /// Os últimos lançamentos agrupados por dia ("HOJE", "10 DE DEZ.").
+  List<DayGroup> get latestByDay {
+    final days = <DateTime>[];
+    final byDay = <DateTime, List<Entry>>{};
+    for (final e in latest) {
+      final day = DateTime(e.date.year, e.date.month, e.date.day);
+      if (!byDay.containsKey(day)) days.add(day);
+      byDay.putIfAbsent(day, () => []).add(e);
+    }
+    return [for (final d in days) DayGroup(d, byDay[d]!)];
+  }
 
   int get expenseTotalCents => byCategory.fold(0, (sum, c) => sum + c.totalCents);
 
-  /// Barras do gráfico da tela inicial. Até 8 categorias, todas aparecem; com mais,
-  /// as 7 maiores e o resto somado em "Outras" (a 8ª barra).
-  static const chartBars = 8;
+  /// Categorias que aparecem com cor própria em "Para onde foi".
+  List<CategoryTotal> get spendTop =>
+      byCategory.length <= spendSlices ? byCategory : byCategory.take(spendSlices - 1).toList();
 
-  List<CategoryTotal> get topCategories =>
-      byCategory.length <= chartBars ? byCategory : byCategory.take(chartBars - 1).toList();
+  List<CategoryTotal> get _spendTail => byCategory.skip(spendTop.length).toList();
 
-  List<CategoryTotal> get _tail => byCategory.skip(topCategories.length).toList();
+  /// O resto, somado na fatia "Outras".
+  int get spendOtherCents => _spendTail.fold(0, (sum, c) => sum + c.totalCents);
+  int get spendOtherCount => _spendTail.length;
 
-  int get otherCategoriesCents => _tail.fold(0, (sum, c) => sum + c.totalCents);
+  /// Comparação com o mês anterior; nula se um dos dois meses não tem gastos.
+  ExpenseComparison? get expenseComparison {
+    final prev = previousExpenseCents;
+    final cur = summary.expenseCents;
+    if (prev <= 0 || cur <= 0) return null;
+    final percent = ((cur - prev).abs() * 100 / prev).round();
+    if (percent == 0) return null;
+    return ExpenseComparison(percent: percent, less: cur < prev);
+  }
 
-  int get otherCategoriesCount => _tail.length;
+  /// A cobrança de custo fixo mais próxima a partir de hoje.
+  NextCharge? get nextCharge {
+    final today = Dates.today();
+    NextCharge? best;
+    for (final r in fixedCosts) {
+      var date = Dates.billingDate(today.year, today.month, r.billingDay);
+      if (date.isBefore(today)) date = Dates.billingDate(today.year, today.month + 1, r.billingDay);
+      if (date.isBefore(r.startDate)) {
+        date = Dates.billingDate(r.startDate.year, r.startDate.month, r.billingDay);
+      }
+      final end = r.endDate;
+      if (end != null && date.isAfter(end)) continue;
+      if (best == null || date.isBefore(best.date)) best = NextCharge(r, date);
+    }
+    return best;
+  }
+
+  /// Quantos meses de custos fixos a reserva cobre (ex.: 8,4). Sem custos fixos, nulo.
+  double? get reserveMonths {
+    final fixed = fixedCostsCents;
+    if (fixed <= 0) return null;
+    return (reserveTotalCents < 0 ? 0 : reserveTotalCents) / fixed;
+  }
+
+  /// Progresso até a meta de 6 meses, de 0 a 1.
+  double? get reserveProgress {
+    final m = reserveMonths;
+    return m == null ? null : (m / reserveGoalMonths).clamp(0, 1).toDouble();
+  }
 
   /// Lança recorrências devidas e recarrega. Chamar na abertura e ao voltar do 2º plano.
   Future<void> refresh() async {
@@ -65,13 +148,17 @@ class HomeController extends ChangeNotifier {
       _salaries.of(month),
       _recurrences.active(),
       _reserve.movedInMonth(month),
+      _entries.summary(Dates.addMonths(month, -1)),
+      _reserve.total(),
     ]);
     summary = (results[0] as MonthSummary)
         .withSalary(results[3] as int?)
         .withReserve(results[5] as int);
     entries = results[1] as List<Entry>;
     byCategory = results[2] as List<CategoryTotal>;
-    fixedCostsCents = (results[4] as List<Recurrence>).fold(0, (sum, r) => sum + r.amountCents);
+    fixedCosts = results[4] as List<Recurrence>;
+    previousExpenseCents = (results[6] as MonthSummary).expenseCents;
+    reserveTotalCents = results[7] as int;
     loading = false;
     notifyListeners();
   }
@@ -86,15 +173,19 @@ class HomeController extends ChangeNotifier {
     await load();
   }
 
-  Future<void> previousMonth() {
-    month = Dates.addMonths(month, -1);
+  /// Escolher o mês pelo seletor ("Dezembro ⌄"). Meses futuros ainda não existem.
+  Future<void> setMonth(DateTime m) {
+    final first = Dates.firstDayOfMonth(m);
+    final current = Dates.firstDayOfMonth(Dates.today());
+    month = first.isAfter(current) ? current : first;
     return load();
   }
 
+  Future<void> previousMonth() => setMonth(Dates.addMonths(month, -1));
+
   Future<void> nextMonth() {
     if (isCurrentMonth) return Future.value();
-    month = Dates.addMonths(month, 1);
-    return load();
+    return setMonth(Dates.addMonths(month, 1));
   }
 
   Future<void> delete(int entryId) async {

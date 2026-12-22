@@ -30,6 +30,7 @@ class ReserveMovement {
     required this.amountCents,
     required this.date,
     this.note,
+    this.byVoice = false,
     this.createdAt,
   });
 
@@ -38,6 +39,9 @@ class ReserveMovement {
   final int amountCents;
   final DateTime date;
   final String? note;
+
+  /// Feito por voz ("coloquei 500 na reserva"): o histórico mostra "por voz".
+  final bool byVoice;
   final DateTime? createdAt;
 
   Map<String, Object?> toMap() => {
@@ -46,6 +50,7 @@ class ReserveMovement {
     'amount_cents': amountCents,
     'date': Dates.toIso(date),
     'note': note,
+    'source': byVoice ? 'voice' : 'manual',
     'created_at': (createdAt ?? DateTime.now()).toIso8601String(),
   };
 
@@ -55,6 +60,7 @@ class ReserveMovement {
     amountCents: m['amount_cents'] as int,
     date: Dates.fromIso(m['date'] as String),
     note: m['note'] as String?,
+    byVoice: m['source'] == 'voice',
     createdAt: DateTime.tryParse(m['created_at'] as String? ?? ''),
   );
 }

@@ -20,6 +20,12 @@ class Money {
   /// 4590 -> "45,90" (para campos de texto)
   static String formatPlain(int cents) => _plain.format(cents / 100);
 
+  /// Sem "R$" e sem centavos quando redondo: "22.000", "1.376,68" (cartões pequenos).
+  static String formatShort(int cents) =>
+      cents % 100 == 0 ? _whole.format(cents ~/ 100) : formatPlain(cents);
+
+  static final NumberFormat _whole = NumberFormat.decimalPattern('pt_BR');
+
   /// Valor em reais vindo da IA (ex.: 182.3) -> 18230
   static int? fromReais(num? reais) {
     if (reais == null || reais.isNaN || reais <= 0) return null;

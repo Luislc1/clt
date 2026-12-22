@@ -122,8 +122,8 @@ class _CategoryBarsCardState extends State<CategoryBarsCard> {
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.glassBorder),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: p.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -147,7 +147,7 @@ class _CategoryBarsCardState extends State<CategoryBarsCard> {
           _Caption(
             bar: shown,
             isTop: selected == null,
-            color: p.categoryColor(shown.category?.slug),
+            color: barColor(p, shown.category?.slug, other: shown.category == null),
             percent: percentOfTotal(shown.cents, widget.totalCents),
             onTap: (shown.category == null ? widget.onOpenOther : widget.onOpenCategory) == null
                 ? null
@@ -183,7 +183,7 @@ class _Bars extends StatelessWidget {
     final floor = maxCents * 0.03;
 
     Color colorOf(int i) {
-      final base = p.categoryColor(bars[i].category?.slug);
+      final base = barColor(p, bars[i].category?.slug, other: bars[i].category == null);
       return selected == null || selected == i ? base : base.withValues(alpha: 0.28);
     }
 
@@ -312,7 +312,9 @@ class _Caption extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 16, 12, 18),
           child: Row(
             children: [
-              CategoryBadge(icon: bar.icon, color: color),
+              bar.category == null
+                  ? CategoryBadge(icon: bar.icon, color: color)
+                  : CategoryIcon(icon: bar.icon, slug: bar.category!.slug, size: 40),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -344,7 +346,11 @@ class _Caption extends StatelessWidget {
   }
 }
 
-/// Ícone da categoria na cor dela, sobre um fundo da mesma cor bem clarinho.
+/// Cor da barra: a da categoria (fixa), ou cinza na barra "Outras".
+Color barColor(AppPalette p, String? slug, {bool other = false}) =>
+    other ? p.chartOther : p.categoryColor(slug);
+
+/// Ícone sobre um fundo da mesma cor bem clarinho (barra "Outras", em cinza).
 class CategoryBadge extends StatelessWidget {
   const CategoryBadge({super.key, required this.icon, required this.color, this.size = 40});
 
@@ -388,7 +394,7 @@ class CategoryLegendRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              CategoryBadge(icon: total.icon, color: p.categoryColor(total.slug), size: 36),
+              CategoryIcon(icon: total.icon, slug: total.slug, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(total.name, style: context.text.bodyM, overflow: TextOverflow.ellipsis),

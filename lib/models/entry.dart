@@ -22,6 +22,7 @@ class Entry {
     this.createdAt,
     this.categoryName,
     this.categoryIcon,
+    this.categorySlug,
     this.totalInstallments,
   });
 
@@ -45,6 +46,7 @@ class Entry {
   // Campos de leitura vindos de JOIN (não são salvos em `entries`).
   final String? categoryName;
   final String? categoryIcon;
+  final String? categorySlug;
   final int? totalInstallments;
 
   /// Nome da categoria para exibir: o texto de "Outro" tem prioridade.
@@ -82,6 +84,7 @@ class Entry {
     createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
     categoryName: m['category_name'] as String?,
     categoryIcon: m['category_icon'] as String?,
+    categorySlug: m['category_slug'] as String?,
     totalInstallments: m['total_installments'] as int?,
   );
 

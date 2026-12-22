@@ -14,10 +14,13 @@ class DayGroup {
 
 /// Categoria disponível no filtro do histórico.
 class CategoryOption {
-  const CategoryOption(this.id, this.name, this.icon);
+  const CategoryOption(this.id, this.name, this.icon, [this.slug]);
   final int id;
   final String name;
   final String? icon;
+
+  /// Define a cor da categoria no filtro.
+  final String? slug;
 }
 
 /// Histórico do mês: lista completa agrupada por dia, com filtro por categoria (RF-09).
@@ -39,7 +42,7 @@ class HistoryController extends ChangeNotifier {
     return [
       for (final e in _all)
         if (seen.add(e.categoryId))
-          CategoryOption(e.categoryId, e.categoryName ?? '', e.categoryIcon),
+          CategoryOption(e.categoryId, e.categoryName ?? '', e.categoryIcon, e.categorySlug),
     ];
   }
 

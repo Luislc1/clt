@@ -51,7 +51,7 @@ class _SalarySheetState extends State<SalarySheet> {
     final month = Dates.monthLabel(home.month).toLowerCase();
     final cents = Money.parse(_text.text);
     final hasSalary = home.summary.salaryCents != null;
-    final style = AppText.moneyM.copyWith(fontSize: 30, color: context.palette.income);
+    final style = AppText.moneyM.copyWith(fontSize: 26, color: context.palette.income);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

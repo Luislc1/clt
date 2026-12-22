@@ -14,11 +14,14 @@ import '../models/enums.dart';
 import '../models/recurrence.dart';
 import '../models/reserve_movement.dart';
 
-/// Os únicos campos que o usuário confere e corrige: valor, categoria e data.
+/// Campos obrigatórios: valor, categoria e data (RN-05). Produto e lugar são opcionais.
 enum EntryField { amount, category, date }
 
-/// Card de confirmação (voz), lançamento manual e edição (RF-03, RF-07, RF-09).
-/// O resto (produto, lugar, canal, pagamento, recorrência) vem da IA e é salvo como veio.
+/// Como pagou: à vista (padrão), parcelado no crédito ou todo mês (assinatura/conta fixa).
+enum PaymentMode { cash, installments, monthly }
+
+/// "Entendi assim" (voz), "Lançar digitando" (manual) e edição (RF-03, RF-07, RF-09).
+/// Canal e forma de pagamento à vista vêm da IA e são salvos como vieram.
 class EntryFormController extends ChangeNotifier {
   EntryFormController({
     required this.draft,
@@ -174,15 +177,65 @@ class EntryFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "O que foi" (produto). Opcional: sem ele, a descrição é o nome da categoria.
+  void setDescription(String text) {
+    final v = text.trim();
+    draft.description = v.isEmpty ? null : v;
+    notifyListeners();
+  }
+
+  /// "Onde" (loja, site ou app). Opcional.
+  void setPlace(String text) {
+    final v = text.trim();
+    draft.place = v.isEmpty ? null : v;
+    notifyListeners();
+  }
+
   // ---------- pagamento (à vista ou crédito em N vezes) ----------
   // Forma à vista que a IA entendeu (Pix, débito...), para voltar a ela ao sair do crédito.
   PaymentMethod? _cashMethod;
 
-  /// A linha Pagamento aparece em despesas novas que não são assinatura nem conta fixa.
-  bool get showPayment =>
-      !isEditing &&
-      draft.type == EntryType.expense &&
-      (draft.recurrence == RecurrenceKind.none || draft.recurrence == RecurrenceKind.installment);
+  /// "Como pagou" aparece em despesas novas (na edição, a recorrência já existe).
+  bool get showPayment => !isEditing && draft.type == EntryType.expense;
+
+  PaymentMode get paymentMode => switch (draft.recurrence) {
+    RecurrenceKind.installment => PaymentMode.installments,
+    RecurrenceKind.subscription || RecurrenceKind.fixedBill => PaymentMode.monthly,
+    RecurrenceKind.none => PaymentMode.cash,
+  };
+
+  /// À vista, Parcelado (começa em 2x no crédito) ou Todo mês (no dia da data).
+  void setPaymentMode(PaymentMode mode) {
+    if (mode == paymentMode) return;
+    switch (mode) {
+      case PaymentMode.cash:
+        if (isCredit && draft.recurrence == RecurrenceKind.installment) {
+          draft.paymentMethod = _cashMethod;
+        }
+        _clearRecurrence();
+      case PaymentMode.installments:
+        if (!isCredit) _cashMethod = draft.paymentMethod;
+        _clearRecurrence();
+        setCreditTimes(2);
+        return;
+      case PaymentMode.monthly:
+        if (draft.recurrence == RecurrenceKind.installment) _clearRecurrence();
+        draft.recurrence = _monthlyKind;
+        draft.billingDay ??= (draft.date ?? Dates.today()).day;
+    }
+    notifyListeners();
+  }
+
+  /// Assinatura se a categoria é Assinaturas; senão conta fixa (aluguel, internet…).
+  RecurrenceKind get _monthlyKind => selectedCategory?.slug == 'assinaturas'
+      ? RecurrenceKind.subscription
+      : RecurrenceKind.fixedBill;
+
+  void _clearRecurrence() {
+    draft.recurrence = RecurrenceKind.none;
+    draft.installments = null;
+    draft.billingDay = null;
+  }
 
   bool get isCredit => draft.paymentMethod == PaymentMethod.credit;
 
@@ -227,6 +280,8 @@ class EntryFormController extends ChangeNotifier {
     draft.categorySlug = slug;
     // O nome sugerido pela IA só vale para a categoria "Outro".
     if (!(selectedCategory?.isOther ?? false)) draft.customCategory = null;
+    // "Todo mês" escolhido à mão acompanha a categoria (Assinaturas ou conta fixa).
+    if (isManual && paymentMode == PaymentMode.monthly) draft.recurrence = _monthlyKind;
     notifyListeners();
   }
 
@@ -238,7 +293,7 @@ class EntryFormController extends ChangeNotifier {
       e[EntryField.amount] = 'Falta o valor';
     }
     if (!isReserve && selectedCategory == null) {
-      e[EntryField.category] = 'Escolha uma categoria';
+      e[EntryField.category] = 'Falta a categoria';
     }
     final date = draft.date;
     if (date == null) {
@@ -252,6 +307,13 @@ class EntryFormController extends ChangeNotifier {
 
   bool get canConfirm =>
       !loading && !saving && (isCancelFixed ? selectedFixed != null : errors.isEmpty);
+
+  /// O que impede de confirmar, para o botão desativado dizer ("Falta o valor").
+  String? get missingReason {
+    if (isCancelFixed) return selectedFixed == null ? 'Escolha o custo fixo' : null;
+    final e = errors;
+    return e[EntryField.amount] ?? e[EntryField.category] ?? e[EntryField.date];
+  }
 
   /// Aviso (não bloqueia) para data futura aceita: amanhã, ou 1ª cobrança futura (RN-03).
   String? get dateWarning {
@@ -300,9 +362,9 @@ class EntryFormController extends ChangeNotifier {
         final cents = draft.amountCents!;
         final date = draft.date!;
         await switch (reserveMove) {
-          ReserveMove.deposit => _reserveRepo.deposit(cents, date),
-          ReserveMove.withdraw => _reserveRepo.withdraw(cents, date),
-          ReserveMove.adjust => _reserveRepo.setTotal(cents, date),
+          ReserveMove.deposit => _reserveRepo.deposit(cents, date, byVoice: fromVoice),
+          ReserveMove.withdraw => _reserveRepo.withdraw(cents, date, byVoice: fromVoice),
+          ReserveMove.adjust => _reserveRepo.setTotal(cents, date, byVoice: fromVoice),
         };
         return true;
       }

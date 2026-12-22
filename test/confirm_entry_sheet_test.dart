@@ -12,7 +12,9 @@ import 'package:clt/models/enums.dart';
 import 'package:clt/models/recurrence.dart';
 import 'package:clt/models/reserve_movement.dart';
 import 'package:clt/views/entry/confirm_entry_sheet.dart';
+import 'package:clt/views/entry/manual_entry_view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -79,10 +81,13 @@ class _Reserve extends Fake implements ReserveRepository {
   @override
   Future<int> total() async => 120000;
   @override
-  Future<void> deposit(int cents, DateTime date, {String? note}) async => deposits.add(cents);
+  Future<void> deposit(int cents, DateTime date, {String? note, bool byVoice = false}) async =>
+      deposits.add(cents);
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   late _Entries entries;
   late _Recurrences recurrences;
   late _Reserve reserve;
@@ -125,7 +130,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('voz: mostra só valor, categoria e data e lança com um toque', (tester) async {
+  testWidgets('voz: "Entendi assim" com produto e lugar opcionais; confirma com um toque', (
+    tester,
+  ) async {
     await pump(
       tester,
       EntryDraft(
@@ -139,25 +146,46 @@ void main() {
       voice: true,
     );
 
-    expect(find.text('Os dados estão certos?'), findsOneWidget);
-    expect(find.text('Valor'), findsOneWidget);
-    expect(find.text('Categoria'), findsOneWidget);
-    expect(find.text('Data'), findsOneWidget);
+    expect(find.text('Entendi assim'), findsOneWidget);
+    expect(find.text('Tudo preenchido'), findsOneWidget);
+    expect(find.text(Money.format(4500)), findsOneWidget);
+    expect(find.text('despesa'), findsOneWidget);
+    expect(find.text('Combustível'), findsOneWidget);
+    expect(find.text('Posto'), findsOneWidget);
     expect(find.text('Transporte'), findsOneWidget);
-    expect(find.text('Hoje'), findsOneWidget);
-    // Nada de produto, lugar, canal ou pagamento na tela.
-    expect(find.text('Posto'), findsNothing);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.text('Despesa'), findsNothing);
+    expect(find.textContaining('Hoje'), findsOneWidget);
+    expect(find.text('À vista'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing); // nada de formulário aberto
 
-    await tester.tap(find.text('Gravar de novo'));
+    await tester.tap(find.text('Falar de novo'));
     expect(recordAgain, 1);
 
-    await tester.tap(find.text('Sim, lançar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirmar'));
     await tester.pumpAndSettle();
     expect(saved, 1);
     expect(entries.inserted.single.amountCents, 4500);
     expect(entries.inserted.single.description, 'Combustível');
+    expect(entries.inserted.single.place, 'Posto');
+  });
+
+  testWidgets('sem lugar nem produto ainda dá para confirmar (só valor, categoria e data)', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      EntryDraft(amountCents: 4500, categorySlug: 'transporte', source: EntrySource.voice),
+      voice: true,
+    );
+    expect(find.text('Opcional'), findsNWidgets(2)); // Produto e Lugar
+    final confirm = find.widgetWithText(FilledButton, 'Confirmar');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+  });
+
+  testWidgets('sem categoria, o botão diz o que falta', (tester) async {
+    await pump(tester, EntryDraft(amountCents: 4500, source: EntrySource.voice), voice: true);
+    expect(find.text('Falta a categoria'), findsNWidgets(2)); // selo e botão
+    final button = find.widgetWithText(FilledButton, 'Falta a categoria');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
   });
 
   testWidgets('corrige valor e categoria tocando no item', (tester) async {
@@ -167,47 +195,27 @@ void main() {
       voice: true,
     );
 
-    await tester.tap(find.text('Valor'));
+    await tester.tap(find.text(Money.format(4500)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '52,30');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
+    expect(find.text(Money.format(5230)), findsOneWidget);
 
     await tester.tap(find.text('Categoria'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Mercado'));
+    await tester.tap(find.text('Mercado'));
     await tester.pumpAndSettle();
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('Mercado'), findsOneWidget); // a folha fechou; o chip mostra Mercado
 
-    await tester.tap(find.text('Sim, lançar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirmar'));
     await tester.pumpAndSettle();
     expect(entries.inserted.single.amountCents, 5230);
     expect(entries.inserted.single.categoryId, 2);
   });
 
-  testWidgets('manual: abre digitando o valor e com a lista de categorias', (tester) async {
-    await pump(tester, EntryDraft.manual(DateTime.now()));
-
-    expect(find.text('Novo lançamento'), findsOneWidget);
-    expect(find.text('Despesa'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
-    expect(find.byType(ChoiceChip), findsNWidgets(2));
-    final lancar = find.widgetWithText(FilledButton, 'Lançar');
-    expect(tester.widget<FilledButton>(lancar).onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField), '30');
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Transporte'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(lancar).onPressed, isNotNull);
-
-    await tester.tap(find.text('Receita'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(ChoiceChip, 'Salário'), findsOneWidget);
-    expect(tester.widget<FilledButton>(lancar).onPressed, isNull);
-  });
-
-  testWidgets('pagamento: à vista por padrão; trocar para crédito em 2x', (tester) async {
+  testWidgets('pagamento: à vista por padrão; parcelado em 3x mostra as parcelas', (tester) async {
     await pump(
       tester,
       EntryDraft(amountCents: 60000, categorySlug: 'transporte', source: EntrySource.voice),
@@ -217,14 +225,18 @@ void main() {
 
     await tester.tap(find.text('Pagamento'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Crédito'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Parcelado'));
     await tester.pumpAndSettle();
-    expect(find.text('Crédito à vista'), findsOneWidget);
-
+    expect(find.text('2x de ${Money.format(30000)}'), findsWidgets); // na folha e no card
     await tester.tap(find.byTooltip('Mais vezes'));
     await tester.pumpAndSettle();
-    expect(find.text('Crédito em 2x de ${Money.format(30000)}'), findsOneWidget);
-    expect(find.text('Valor total'), findsOneWidget);
+    await tester.tap(find.text('Pronto'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Crédito · 3x'), findsOneWidget);
+    expect(find.text('total'), findsOneWidget); // o número grande é o total
+    expect(find.text('3x de ${Money.format(20000)}'), findsOneWidget);
+    expect(find.textContaining('As parcelas aparecem em Custos fixos'), findsOneWidget);
   });
 
   testWidgets('"cancelei a Netflix": card pergunta qual e cancela com um toque', (tester) async {
@@ -253,7 +265,7 @@ void main() {
     expect(saved, 1);
   });
 
-  testWidgets('"coloquei 500 na reserva": card só com valor e data e guarda', (tester) async {
+  testWidgets('"coloquei 500 na reserva": card com valor e data, e guarda', (tester) async {
     await pump(
       tester,
       EntryDraft(
@@ -266,12 +278,11 @@ void main() {
       voice: true,
     );
     expect(find.text('Reserva de emergência'), findsOneWidget);
-    expect(find.text('Guardar'), findsOneWidget);
     expect(find.text(Money.format(50000)), findsOneWidget); // sem sinal de gasto
     expect(find.text('Categoria'), findsNothing);
     expect(find.text('Sai do saldo do mês e entra na reserva.'), findsOneWidget);
 
-    await tester.tap(find.text('Sim, guardar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
     await tester.pumpAndSettle();
     expect(reserve.deposits, [50000]);
     expect(entries.inserted, isEmpty);
@@ -289,9 +300,74 @@ void main() {
       ),
       voice: true,
     );
-    expect(find.text('Total da reserva'), findsOneWidget);
+    expect(find.text('total da reserva'), findsOneWidget);
     expect(find.text('Data'), findsNothing);
     expect(find.textContaining('hoje: ${Money.format(120000)}'), findsOneWidget);
-    expect(find.text('Sim, atualizar'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Atualizar'), findsOneWidget);
+  });
+
+  group('Lançar digitando', () {
+    Future<void> pumpManual(WidgetTester tester, EntryDraft draft) async {
+      // Tela de celular (412×915), como no mídia kit.
+      tester.view.physicalSize = const Size(1236, 2745);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      entries = _Entries();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<CategoryRepository>.value(value: _Categories()),
+            Provider<EntryRepository>.value(value: entries),
+            Provider<RecurrenceRepository>.value(value: _Recurrences()),
+            Provider<SalaryRepository>.value(value: _Salaries()),
+            Provider<ReserveRepository>.value(value: _Reserve()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: ManualEntryView(draft: draft),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    FilledButton bottomButton(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.byType(FilledButton));
+
+    testWidgets('o botão diz o que falta até ter valor e categoria', (tester) async {
+      await pumpManual(tester, EntryDraft.manual(DateTime.now()));
+
+      expect(find.text('Lançar digitando'), findsOneWidget);
+      expect(find.text('Gastei'), findsOneWidget);
+      expect(find.text('Recebi'), findsOneWidget);
+      expect(find.text('Falta o valor'), findsOneWidget);
+      expect(bottomButton(tester).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField).first, '30');
+      await tester.pumpAndSettle();
+      expect(find.text('Falta a categoria'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Transporte'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transporte'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lançar'), findsOneWidget);
+      expect(bottomButton(tester).onPressed, isNotNull);
+
+      // "Onde" é opcional: lança sem ele.
+      await tester.tap(find.text('Lançar'));
+      await tester.pumpAndSettle();
+      expect(entries.inserted.single.amountCents, 3000);
+      expect(entries.inserted.single.place, isNull);
+    });
+
+    testWidgets('Recebi troca para as categorias de receita', (tester) async {
+      await pumpManual(tester, EntryDraft.manual(DateTime.now()));
+      await tester.tap(find.text('Recebi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Salário'), findsOneWidget);
+      expect(find.text('Transporte'), findsNothing);
+      expect(find.text('Como pagou'), findsNothing);
+    });
   });
 }

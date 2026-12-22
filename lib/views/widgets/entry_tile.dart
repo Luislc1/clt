@@ -2,46 +2,59 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
 import '../../models/entry.dart';
 import '../../models/enums.dart';
 import 'category_icon.dart';
 
 /// Linha de lançamento: toque para editar, arraste para a esquerda para excluir (RF-08, RF-09).
+/// "Combustível / Transporte · Posto Shell · parcela 1 de 3 / −66,68".
 class EntryTile extends StatelessWidget {
   const EntryTile({
     super.key,
     required this.entry,
     required this.onTap,
     required this.onDelete,
-    this.showDate = true,
+    this.divider = false,
   });
 
   final Entry entry;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
-  /// No histórico agrupado por dia a data já está no cabeçalho.
-  final bool showDate;
+  /// Linha fina embaixo (no tema escuro, entre os itens).
+  final bool divider;
+
+  /// "Categoria · lugar · parcela 1 de 3" (ou "todo dia 22", "online").
+  static String subtitleOf(Entry e) {
+    final extra = e.installmentNumber != null && e.totalInstallments != null
+        ? 'parcela ${e.installmentNumber} de ${e.totalInstallments}'
+        : e.source == EntrySource.recurrence
+        ? 'todo dia ${e.date.day}'
+        : null;
+    final place = e.place?.trim();
+    return [
+      e.categoryLabel,
+      if (place != null && place.isNotEmpty && place != e.description)
+        place
+      else if (e.channel == Channel.online)
+        'online',
+      ?extra,
+    ].where((s) => s.isNotEmpty).join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isExpense = entry.type == EntryType.expense;
-    final subtitle = [
-      if (entry.place != null && entry.place!.isNotEmpty) entry.place!,
-      entry.categoryLabel,
-      if (showDate) Dates.toDayMonth(entry.date),
-    ].join(' · ');
-
     return Dismissible(
       key: ValueKey('entry-${entry.id}'),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: context.palette.expense.withValues(alpha: 0.15),
-        child: Icon(Icons.delete_outline_rounded, color: context.palette.expense),
+        decoration: BoxDecoration(color: p.alertFill, borderRadius: BorderRadius.circular(18)),
+        child: Icon(Icons.delete_outline_rounded, color: p.alertText),
       ),
       confirmDismiss: (_) => confirmDelete(context, entry),
       onDismissed: (_) => onDelete(),
@@ -50,62 +63,44 @@ class EntryTile extends StatelessWidget {
         hint: 'Toque para editar',
         child: InkWell(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: context.palette.divider)),
-            ),
+            constraints: const BoxConstraints(minHeight: 72),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: divider
+                ? BoxDecoration(
+                    border: Border(bottom: BorderSide(color: p.divider)),
+                  )
+                : null,
             child: Row(
               children: [
-                CategoryIcon(icon: entry.categoryIcon),
+                CategoryIcon(icon: entry.categoryIcon, slug: entry.categorySlug, size: 42),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              entry.displayTitle,
-                              style: context.text.bodyM.copyWith(fontWeight: FontWeight.w500),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (entry.source == EntrySource.recurrence) ...[
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.repeat_rounded,
-                              size: 14,
-                              color: context.palette.textMuted,
-                              semanticLabel: 'Recorrente',
-                            ),
-                          ],
-                          if (entry.channel == Channel.online) ...[
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.language_rounded,
-                              size: 14,
-                              color: context.palette.textMuted,
-                              semanticLabel: 'Online',
-                            ),
-                          ],
-                        ],
+                      Text(
+                        entry.description,
+                        style: AppText.h3.copyWith(color: p.textPrimary, height: 1.25),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        subtitle,
-                        style: context.text.bodyS.copyWith(fontSize: 12),
+                        subtitleOf(entry),
+                        style: context.text.bodyS.copyWith(height: 1.3),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 MoneyText(
-                  '${isExpense ? '−' : '+'} ${Money.formatPlain(entry.amountCents)}',
+                  '${isExpense ? '−' : '+'}${Money.formatPlain(entry.amountCents)}',
                   isExpense: isExpense,
+                  style: AppText.moneyM,
                 ),
               ],
             ),

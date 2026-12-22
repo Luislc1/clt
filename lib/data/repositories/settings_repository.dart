@@ -21,6 +21,7 @@ class SettingsRepository {
   static const _promptOutputKey = 'prompt_output';
   static const _onboardingKey = 'onboarding_done';
   static const _themeKey = 'theme';
+  static const _userNameKey = 'user_name';
 
   /// Chave de cada provedor no armazenamento seguro. A do Gemini mantém o nome antigo.
   static String _apiKeyKey(AiProvider p) => '${p.id}_api_key';
@@ -89,6 +90,13 @@ class SettingsRepository {
   /// Tema escolhido pelo usuário. Padrão: claro.
   Future<bool> darkTheme() async => (await _get(_themeKey)) == 'dark';
   Future<void> setDarkTheme(bool dark) => _set(_themeKey, dark ? 'dark' : 'light');
+
+  /// Nome para a saudação da tela inicial ("Boa tarde, Luis"). Vazio remove.
+  Future<String?> userName() => _get(_userNameKey);
+  Future<void> setUserName(String name) {
+    final v = name.trim();
+    return v.isEmpty ? _delete(_userNameKey) : _set(_userNameKey, v);
+  }
 
   Future<String?> _get(String key) async {
     final rows = await _db.query('settings', where: 'key = ?', whereArgs: [key], limit: 1);

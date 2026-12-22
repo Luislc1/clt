@@ -49,6 +49,27 @@ class VoiceController extends ChangeNotifier {
   /// true enquanto o usuário segura o botão (modo "segurar para falar").
   bool holding = false;
 
+  /// Quando o microfone abriu ("Ouvindo · 0:06").
+  DateTime? listeningSince;
+
+  /// Arrastou o dedo para a esquerda segurando o botão (negativo = esquerda).
+  double holdDrag = 0;
+
+  /// Quanto arrastar para a esquerda para cancelar.
+  static const cancelDistance = 110.0;
+
+  bool get cancelArmed => holding && holdDrag <= -cancelDistance;
+
+  /// A gravação foi cancelada pela pessoa (X, voltar ou arrastar): a tela fecha.
+  bool cancelled = false;
+
+  /// Volume recente, de 0 a 1, do mais antigo ao mais novo (a onda da gravação).
+  List<double> get levels => List.unmodifiable(_levels);
+  final List<double> _levels = List.filled(levelCount, 0, growable: true);
+  static const levelCount = 32;
+  double _minLevel = double.infinity;
+  double _maxLevel = double.negativeInfinity;
+
   // Cada gravação tem um número; respostas de uma gravação antiga são ignoradas.
   int _session = 0;
   bool _finishing = false;
@@ -77,6 +98,10 @@ class VoiceController extends ChangeNotifier {
     transcript = '';
     holding = hold && !_releasedEarly;
     _releasedEarly = false;
+    holdDrag = 0;
+    cancelled = false;
+    listeningSince = null;
+    _resetLevels();
     notifyListeners();
 
     final config = await _settings.aiConfig();
@@ -107,6 +132,7 @@ class VoiceController extends ChangeNotifier {
     }
 
     state = VoiceState.listening;
+    listeningSince = DateTime.now();
     notifyListeners();
     await _speech.start(
       onText: (text, _) {
@@ -114,7 +140,48 @@ class VoiceController extends ChangeNotifier {
         transcript = text;
         notifyListeners();
       },
+      onLevel: (level) {
+        if (session != _session || state != VoiceState.listening) return;
+        addLevel(level);
+      },
     );
+  }
+
+  /// Volume vindo do reconhecedor. A escala muda entre aparelhos (dB no Android), então
+  /// normaliza pelo menor e maior já ouvidos nesta gravação.
+  void addLevel(double raw) {
+    if (raw.isNaN) return;
+    if (raw < _minLevel) _minLevel = raw;
+    if (raw > _maxLevel) _maxLevel = raw;
+    final span = _maxLevel - _minLevel;
+    final v = span < 0.001 ? 0.0 : ((raw - _minLevel) / span).clamp(0.0, 1.0);
+    _levels
+      ..removeAt(0)
+      ..add(v);
+    notifyListeners();
+  }
+
+  void _resetLevels() {
+    _levels.setAll(0, List.filled(levelCount, 0));
+    _minLevel = double.infinity;
+    _maxLevel = double.negativeInfinity;
+  }
+
+  /// Dedo arrastando enquanto segura: mostra "Solte para cancelar" ao passar do limite.
+  void setHoldDrag(double dx) {
+    if (!holding) return;
+    final armed = cancelArmed;
+    holdDrag = dx;
+    if (armed != cancelArmed) notifyListeners();
+  }
+
+  /// Soltou o botão: cancela se arrastou para a esquerda; senão envia para a IA.
+  Future<void> releaseHold() async {
+    if (cancelArmed) {
+      await cancel();
+      return;
+    }
+    await stopAndParse();
   }
 
   /// Soltou o botão (ou tocou em "Parar e enviar"): para de ouvir e manda o texto para a IA.
@@ -194,6 +261,8 @@ class VoiceController extends ChangeNotifier {
     _session++;
     if (_speech.isListening) await _speech.cancel();
     reset();
+    cancelled = true;
+    notifyListeners();
   }
 
   void reset() {
@@ -206,6 +275,10 @@ class VoiceController extends ChangeNotifier {
     needsApiKey = false;
     needsPermission = false;
     holding = false;
+    holdDrag = 0;
+    cancelled = false;
+    listeningSince = null;
+    _resetLevels();
     notifyListeners();
   }
 

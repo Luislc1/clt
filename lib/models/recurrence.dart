@@ -23,6 +23,7 @@ class Recurrence {
     this.createdAt,
     this.categoryName,
     this.categoryIcon,
+    this.categorySlug,
   }) : assert(kind != RecurrenceKind.none);
 
   final int? id;
@@ -54,6 +55,7 @@ class Recurrence {
 
   final String? categoryName;
   final String? categoryIcon;
+  final String? categorySlug;
 
   bool get isCancelled => endDate != null;
 
@@ -90,6 +92,7 @@ class Recurrence {
     createdAt: createdAt,
     categoryName: categoryName,
     categoryIcon: categoryIcon,
+    categorySlug: categorySlug,
   );
 
   factory Recurrence.fromMap(Map<String, Object?> m) => Recurrence(
@@ -112,6 +115,7 @@ class Recurrence {
     createdAt: DateTime.tryParse((m['created_at'] as String?) ?? ''),
     categoryName: m['category_name'] as String?,
     categoryIcon: m['category_icon'] as String?,
+    categorySlug: m['category_slug'] as String?,
   );
 
   Map<String, Object?> toMap() => {

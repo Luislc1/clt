@@ -47,6 +47,8 @@ class _Settings extends Fake implements SettingsRepository {
   Future<bool> onboardingDone() async => true;
   @override
   Future<void> setOnboardingDone() async {}
+  @override
+  Future<String?> userName() async => null;
 }
 
 class _Ai extends Fake implements AiService {

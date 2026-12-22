@@ -34,25 +34,37 @@ class ReserveRepository {
     return rows.first['t'] as int;
   }
 
-  Future<void> deposit(int cents, DateTime date, {String? note}) =>
-      _insert(ReserveMove.deposit, cents.abs(), date, note);
+  Future<void> deposit(int cents, DateTime date, {String? note, bool byVoice = false}) =>
+      _insert(ReserveMove.deposit, cents.abs(), date, note, byVoice);
 
-  Future<void> withdraw(int cents, DateTime date, {String? note}) =>
-      _insert(ReserveMove.withdraw, -cents.abs(), date, note);
+  Future<void> withdraw(int cents, DateTime date, {String? note, bool byVoice = false}) =>
+      _insert(ReserveMove.withdraw, -cents.abs(), date, note, byVoice);
 
   /// Corrige o total para [cents], gravando a diferença. Sem diferença, não grava nada.
-  Future<void> setTotal(int cents, DateTime date) async {
+  Future<void> setTotal(int cents, DateTime date, {bool byVoice = false}) async {
     final diff = cents - await total();
-    if (diff != 0) await _insert(ReserveMove.adjust, diff, date, null);
+    if (diff != 0) await _insert(ReserveMove.adjust, diff, date, null, byVoice);
   }
 
   Future<void> delete(int id) => _db.delete('reserve_movements', where: 'id = ?', whereArgs: [id]);
 
-  Future<void> _insert(ReserveMove kind, int cents, DateTime date, String? note) async {
+  Future<void> _insert(
+    ReserveMove kind,
+    int cents,
+    DateTime date,
+    String? note,
+    bool byVoice,
+  ) async {
     if (cents == 0) return;
     await _db.insert(
       'reserve_movements',
-      ReserveMovement(kind: kind, amountCents: cents, date: date, note: note).toMap(),
+      ReserveMovement(
+        kind: kind,
+        amountCents: cents,
+        date: date,
+        note: note,
+        byVoice: byVoice,
+      ).toMap(),
     );
   }
 }

@@ -53,6 +53,42 @@ class Dates {
     return toBr(day);
   }
 
+  static final DateFormat _month = DateFormat('MMMM', 'pt_BR');
+  static final DateFormat _monthShort = DateFormat('MMM', 'pt_BR');
+
+  /// "dezembro"
+  static String monthName(DateTime d) => _month.format(d);
+
+  /// "Dezembro" (com o ano se não for o ano de hoje: "Dezembro 2025").
+  static String monthTitle(DateTime d, {DateTime? today}) {
+    final t = today ?? Dates.today();
+    final name = _capitalize(monthName(d));
+    return d.year == t.year ? name : '$name ${d.year}';
+  }
+
+  /// "dez" (sem ponto), para a linha do tempo das parcelas.
+  static String monthShort(DateTime d) => _monthShort.format(d).replaceAll('.', '');
+
+  /// "Hoje", "Ontem" ou "15 de dez." (com o ano se for outro ano): listas e histórico.
+  static String compactDay(DateTime d, {DateTime? today}) {
+    final t = today ?? Dates.today();
+    final day = DateTime(d.year, d.month, d.day);
+    if (day == t) return 'Hoje';
+    if (day == DateTime(t.year, t.month, t.day - 1)) return 'Ontem';
+    return day.year == t.year ? toDayMonth(day) : '${toDayMonth(day)} ${day.year}';
+  }
+
+  /// "Hoje, 22 de dez.", "Ontem, 21 de dez.", "15 de dez." (com o ano se for outro ano).
+  static String friendlyDay(DateTime d, {DateTime? today}) {
+    final t = today ?? Dates.today();
+    final day = DateTime(d.year, d.month, d.day);
+    final dm = day.year == t.year ? toDayMonth(day) : '${toDayMonth(day)} ${day.year}';
+    if (day == t) return 'Hoje, $dm';
+    if (day == DateTime(t.year, t.month, t.day - 1)) return 'Ontem, $dm';
+    if (day == DateTime(t.year, t.month, t.day + 1)) return 'Amanhã, $dm';
+    return dm;
+  }
+
   static String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   static String refMonth(DateTime d) =>

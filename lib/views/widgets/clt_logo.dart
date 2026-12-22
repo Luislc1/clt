@@ -69,14 +69,15 @@ class _CoinPainter extends CustomPainter {
 
     final glyph = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8 * s
+      ..strokeWidth = (mono == null ? 3.2 : 2.8) * s
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = mono ?? AppColors.goldDeep;
+      ..color = mono ?? AppColors.coinInk;
 
     if (mono == null) {
-      canvas.drawCircle(center, 22 * s, Paint()..color = AppColors.goldDeep); // aro
-      canvas.drawCircle(center, 19.6 * s, Paint()..color = AppColors.gold); // face
+      // Mídia kit v2: aro laranja-ouro grosso, face amarela e cifrão marrom.
+      canvas.drawCircle(center, 23 * s, Paint()..color = AppColors.goldDeep); // aro
+      canvas.drawCircle(center, 19.2 * s, Paint()..color = AppColors.gold); // face
       // brilho no canto superior esquerdo
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: 17.6 * s),
@@ -88,14 +89,6 @@ class _CoinPainter extends CustomPainter {
           ..strokeWidth = 1.6 * s
           ..strokeCap = StrokeCap.round
           ..color = AppColors.goldLight,
-      );
-      canvas.drawCircle(
-        center,
-        15.6 * s,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4 * s
-          ..color = AppColors.goldDeep,
       );
     } else {
       canvas.drawCircle(

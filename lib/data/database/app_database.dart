@@ -9,7 +9,7 @@ class AppDatabase {
   final Database db;
 
   static const _name = 'clt.db';
-  static const _version = 3;
+  static const _version = 4;
 
   static Future<AppDatabase> open() async {
     final dir = await getDatabasesPath();
@@ -80,6 +80,7 @@ class AppDatabase {
     batch.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     _createV2(batch);
     _createV3(batch);
+    _createV4(batch);
 
     var order = 0;
     for (final c in _seedCategories) {
@@ -100,7 +101,16 @@ class AppDatabase {
     final batch = db.batch();
     if (oldVersion < 2) _createV2(batch);
     if (oldVersion < 3) _createV3(batch);
+    if (oldVersion < 4) _createV4(batch);
     await batch.commit(noResult: true);
+  }
+
+  /// v4: origem do movimento da reserva ("por voz" no histórico).
+  static void _createV4(Batch batch) {
+    batch.execute(
+      "ALTER TABLE reserve_movements ADD COLUMN source TEXT NOT NULL DEFAULT 'manual' "
+      "CHECK (source IN ('voice','manual'))",
+    );
   }
 
   /// v2: salário do mês (um valor por mês; o mês seguinte começa sem salário).

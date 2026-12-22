@@ -2,14 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/settings_controller.dart';
+import '../../controllers/theme_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../widgets/glass_card.dart';
-import '../widgets/clt_logo.dart';
 import '../../models/ai_config.dart';
+import '../widgets/clt_logo.dart';
+import '../widgets/ui.dart';
 import 'api_key_view.dart';
 import 'prompt_settings_view.dart';
 
+/// Ajustes: seu nome (saudação), aparência (claro ou escuro) e a IA (serviço, chave,
+/// modelo e prompt).
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
 
@@ -18,6 +21,7 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
+  late final TextEditingController _name;
   late final TextEditingController _model;
   late final TextEditingController _baseUrl;
   AiProvider? _shownProvider;
@@ -26,12 +30,14 @@ class _SettingsViewState extends State<SettingsView> {
   void initState() {
     super.initState();
     final s = context.read<SettingsController>();
+    _name = TextEditingController(text: s.userName ?? '');
     _model = TextEditingController(text: s.model);
     _baseUrl = TextEditingController(text: s.baseUrl);
   }
 
   @override
   void dispose() {
+    _name.dispose();
     _model.dispose();
     _baseUrl.dispose();
     super.dispose();
@@ -41,9 +47,17 @@ class _SettingsViewState extends State<SettingsView> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
 
+  Future<void> _saveName(SettingsController s) async {
+    await s.setUserName(_name.text);
+    _name.text = s.userName ?? '';
+    _saved(s.userName == null ? 'Nome removido' : 'Nome salvo');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsController>();
+    final theme = context.watch<ThemeController>();
+    final palette = context.palette;
     final p = s.provider;
     // Trocou de provedor: o campo mostra o modelo do novo.
     if (_shownProvider != p) {
@@ -51,150 +65,217 @@ class _SettingsViewState extends State<SettingsView> {
       _model.text = s.model;
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          Text('Inteligência artificial', style: context.text.h3),
-          const SizedBox(height: 4),
-          Text(
-            'Quem entende o que você fala. Cada serviço usa a sua própria chave.',
-            style: context.text.bodyS,
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<AiProvider>(
-            segments: [
-              for (final v in AiProvider.values)
-                ButtonSegment(
-                  value: v,
-                  label: Text(v.label),
-                  icon: s.hasKeyFor(v) ? const Icon(Icons.key_rounded, size: 16) : null,
-                ),
-            ],
-            selected: {p},
-            onSelectionChanged: (sel) => s.setProvider(sel.first),
-            showSelectedIcon: false,
-          ),
-          const SizedBox(height: 12),
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Chave · ${p.label}', style: context.text.h3),
-                const SizedBox(height: 8),
-                Text(
-                  s.hasKey
-                      ? 'Configurada · •••• ${s.keySuffix ?? ''}'
-                      : 'Não configurada. O lançamento por voz fica desativado.',
-                  style: context.text.bodyM.copyWith(
-                    color: s.hasKey ? context.palette.income : context.palette.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .push(MaterialPageRoute(builder: (_) => ApiKeyView(provider: p))),
-                        child: Text(s.hasKey ? 'Trocar chave' : 'Configurar'),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHeader(title: 'Ajustes'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                children: [
+                  const SectionLabel('Você'),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _saveName(s),
+                    decoration: InputDecoration(
+                      labelText: 'Seu nome',
+                      helperText: 'Aparece na saudação da tela inicial. Opcional.',
+                      fillColor: palette.surface,
+                      suffixIcon: IconButton(
+                        tooltip: 'Salvar nome',
+                        icon: const Icon(Icons.check_rounded),
+                        onPressed: () => _saveName(s),
                       ),
                     ),
-                    if (s.hasKey) ...[
-                      const SizedBox(width: 12),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
-                        onPressed: () => _confirmRemove(context, s),
-                        child: const Text('Remover'),
+                  ),
+                  const SizedBox(height: 28),
+                  const SectionLabel('Aparência'),
+                  const SizedBox(height: 10),
+                  PillSegmented<bool>(
+                    track: palette.surface,
+                    options: const [(false, 'Claro'), (true, 'Escuro')],
+                    selected: theme.isDark,
+                    onChanged: theme.setDark,
+                  ),
+                  const SizedBox(height: 28),
+                  const SectionLabel('Inteligência artificial'),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Quem entende o que você fala. Cada serviço usa a sua própria chave.',
+                    style: context.text.bodyM.copyWith(color: palette.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  PillSegmented<AiProvider>(
+                    track: palette.surface,
+                    options: [for (final v in AiProvider.values) (v, v.label)],
+                    selected: p,
+                    onChanged: s.setProvider,
+                  ),
+                  const SizedBox(height: 12),
+                  AppCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            IconTile(
+                              icon: Icons.key_rounded,
+                              background: s.hasKey ? palette.successFill : palette.surfaceRaised,
+                              foreground: s.hasKey ? palette.successText : palette.textMuted,
+                              size: 38,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Chave · ${p.label}', style: context.text.h3),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    s.hasKey
+                                        ? 'Configurada · •••• ${s.keySuffix ?? ''}'
+                                        : 'Não configurada. A voz fica desativada.',
+                                    style: context.text.bodyM.copyWith(
+                                      color: s.hasKey ? palette.income : palette.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: () => Navigator.of(
+                                  context,
+                                ).push(MaterialPageRoute(builder: (_) => ApiKeyView(provider: p))),
+                                child: Text(s.hasKey ? 'Trocar chave' : 'Configurar'),
+                              ),
+                            ),
+                            if (s.hasKey) ...[
+                              const SizedBox(width: 12),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+                                onPressed: () => _confirmRemove(context, s),
+                                child: const Text('Remover'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Modelo', style: context.text.h3),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Troque se o modelo for descontinuado ou para outro mais barato. '
+                    'Padrão: ${p.defaultModel}.',
+                    style: context.text.bodyM.copyWith(color: palette.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _model,
+                    autocorrect: false,
+                    style: AppText.moneyS.copyWith(color: palette.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Nome do modelo',
+                      fillColor: palette.surface,
+                      suffixIcon: IconButton(
+                        tooltip: 'Salvar modelo',
+                        icon: const Icon(Icons.check_rounded),
+                        onPressed: () async {
+                          await s.setModel(_model.text);
+                          _model.text = s.model;
+                          _saved('Modelo salvo');
+                        },
                       ),
-                    ],
+                    ),
+                  ),
+                  if (p == AiProvider.openai) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _baseUrl,
+                      autocorrect: false,
+                      keyboardType: TextInputType.url,
+                      style: AppText.moneyS.copyWith(color: palette.textPrimary),
+                      decoration: InputDecoration(
+                        labelText: 'Endereço da API',
+                        helperText: 'OpenAI ou compatível (OpenRouter, Groq, DeepSeek, Ollama…)',
+                        helperMaxLines: 2,
+                        fillColor: palette.surface,
+                        suffixIcon: IconButton(
+                          tooltip: 'Salvar endereço',
+                          icon: const Icon(Icons.check_rounded),
+                          onPressed: () async {
+                            await s.setBaseUrl(_baseUrl.text);
+                            _baseUrl.text = s.baseUrl;
+                            _saved('Endereço salvo');
+                          },
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text('Modelo', style: context.text.h3),
-          const SizedBox(height: 8),
-          Text(
-            'Troque se o modelo for descontinuado ou para outro mais barato. '
-            'Padrão: ${p.defaultModel}.',
-            style: context.text.bodyS,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _model,
-            autocorrect: false,
-            style: AppText.moneyS.copyWith(color: context.palette.textPrimary),
-            decoration: InputDecoration(
-              labelText: 'Nome do modelo',
-              suffixIcon: IconButton(
-                tooltip: 'Salvar modelo',
-                icon: const Icon(Icons.check_rounded),
-                onPressed: () async {
-                  await s.setModel(_model.text);
-                  _model.text = s.model;
-                  _saved('Modelo salvo');
-                },
-              ),
-            ),
-          ),
-          if (p == AiProvider.openai) ...[
-            const SizedBox(height: 16),
-            TextField(
-              controller: _baseUrl,
-              autocorrect: false,
-              keyboardType: TextInputType.url,
-              style: AppText.moneyS.copyWith(color: context.palette.textPrimary),
-              decoration: InputDecoration(
-                labelText: 'Endereço da API',
-                helperText: 'OpenAI ou compatível (OpenRouter, Groq, DeepSeek, Ollama…)',
-                helperMaxLines: 2,
-                suffixIcon: IconButton(
-                  tooltip: 'Salvar endereço',
-                  icon: const Icon(Icons.check_rounded),
-                  onPressed: () async {
-                    await s.setBaseUrl(_baseUrl.text);
-                    _baseUrl.text = s.baseUrl;
-                    _saved('Endereço salvo');
-                  },
-                ),
+                  const SizedBox(height: 20),
+                  AppCard(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => const PromptSettingsView())),
+                    child: Row(
+                      children: [
+                        IconTile(
+                          icon: Icons.tune_rounded,
+                          background: palette.heroMini,
+                          foreground: palette.accentText,
+                          size: 38,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Prompt do agente', style: context.text.h3),
+                              const SizedBox(height: 2),
+                              Text(
+                                s.prompts.isDefault ? 'Padrão do app' : 'Personalizado',
+                                style: context.text.bodyM.copyWith(color: palette.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: palette.textMuted),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  const Center(child: CltLogo(height: 28)),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      'Dados salvos só neste aparelho',
+                      style: context.text.bodyS.copyWith(color: palette.textMuted),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          Material(
-            color: context.palette.surfaceRaised,
-            borderRadius: BorderRadius.circular(18),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Icon(Icons.tune_rounded, color: context.palette.accentText),
-              title: Text(
-                'Prompt do agente',
-                style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                s.prompts.isDefault ? 'Padrão do app' : 'Personalizado',
-                style: context.text.bodyS,
-              ),
-              trailing: Icon(Icons.chevron_right_rounded, color: context.palette.textMuted),
-              onTap: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const PromptSettingsView())),
-            ),
-          ),
-          const SizedBox(height: 40),
-          const Center(child: CltLogo(height: 28)),
-          const SizedBox(height: 8),
-          Center(child: Text('Dados salvos só neste aparelho', style: context.text.bodyS)),
-        ],
+        ),
       ),
     );
   }
 
   Future<void> _confirmRemove(BuildContext context, SettingsController s) async {
+    final danger = context.palette.expense;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -204,7 +285,7 @@ class _SettingsViewState extends State<SettingsView> {
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Voltar')),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text('Remover', style: TextStyle(color: context.palette.expense)),
+            child: Text('Remover', style: TextStyle(color: danger)),
           ),
         ],
       ),

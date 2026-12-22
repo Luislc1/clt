@@ -11,9 +11,14 @@ import 'package:clt/models/summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Entries extends Fake implements EntryRepository {
+  /// Saídas do mês anterior ao de hoje (para "Você gastou 25% menos que em novembro").
+  int previousExpense = 150000;
+
   @override
-  Future<MonthSummary> summary(DateTime month) async =>
-      const MonthSummary(incomeCents: 20000, expenseCents: 150000);
+  Future<MonthSummary> summary(DateTime month) async => MonthSummary(
+    incomeCents: 20000,
+    expenseCents: Dates.refMonth(month) == Dates.refMonth(Dates.today()) ? 150000 : previousExpense,
+  );
   @override
   Future<List<Entry>> inMonth(DateTime month, {int? categoryId, int? limit}) async => const [];
   @override
@@ -32,6 +37,8 @@ class _Entries extends Fake implements EntryRepository {
 var _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500, 1000, 500];
 
 class _Recurrences extends Fake implements RecurrenceRepository {
+  int netflixDay = 12;
+
   @override
   Future<List<Recurrence>> active() async => [
     Recurrence(
@@ -40,7 +47,7 @@ class _Recurrences extends Fake implements RecurrenceRepository {
       amountCents: 5590,
       categoryId: 1,
       channel: Channel.online,
-      billingDay: 12,
+      billingDay: netflixDay,
       startDate: DateTime(2026, 1, 12),
     ),
     Recurrence(
@@ -57,8 +64,11 @@ class _Recurrences extends Fake implements RecurrenceRepository {
 
 class _Reserve extends Fake implements ReserveRepository {
   int moved = 0;
+  int totalCents = 0;
   @override
   Future<int> movedInMonth(DateTime month) async => moved;
+  @override
+  Future<int> total() async => totalCents;
 }
 
 /// Salário por mês em memória.
@@ -102,22 +112,62 @@ void main() {
     expect(home.summary.salaryCents, isNull);
   });
 
-  test('gráfico: 7 maiores categorias e o resto somado em "Outras"', () async {
+  test('"Para onde foi": 4 categorias com cor e o resto em "Outras"', () async {
     final home = HomeController(_Entries(), _Recurrences(), _Salaries(), _Reserve());
     await home.load();
-    expect(home.topCategories, hasLength(7));
-    expect(home.topCategories.first.name, 'Cat 1');
-    expect(home.otherCategoriesCount, 3);
-    expect(home.otherCategoriesCents, 3000);
+    expect(home.spendTop, hasLength(4));
+    expect(home.spendTop.first.name, 'Cat 1');
+    expect(home.spendOtherCount, 6);
+    expect(home.spendOtherCents, 10000 + 5000 + 2000 + 1500 + 1000 + 500);
     expect(home.expenseTotalCents, 135000);
   });
 
-  test('gráfico: com 8 categorias, todas aparecem (sem "Outras" de uma só)', () async {
-    _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500];
+  test('"Para onde foi": com até 5 categorias, todas aparecem (sem "Outras")', () async {
+    _cats = [50000, 30000, 20000, 15000, 10000];
     addTearDown(() => _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500, 1000, 500]);
     final home = HomeController(_Entries(), _Recurrences(), _Salaries(), _Reserve());
     await home.load();
-    expect(home.topCategories, hasLength(8));
-    expect(home.otherCategoriesCount, 0);
+    expect(home.spendTop, hasLength(5));
+    expect(home.spendOtherCount, 0);
+    expect(home.spendOtherCents, 0);
+  });
+
+  test('comparação com o mês anterior: menos, mais ou nada', () async {
+    final entries = _Entries()..previousExpense = 200000;
+    final home = HomeController(entries, _Recurrences(), _Salaries(), _Reserve());
+    await home.load();
+    expect(home.expenseComparison?.percent, 25);
+    expect(home.expenseComparison?.less, isTrue);
+
+    entries.previousExpense = 100000;
+    await home.load();
+    expect(home.expenseComparison?.percent, 50);
+    expect(home.expenseComparison?.less, isFalse);
+
+    entries.previousExpense = 0; // mês anterior sem gastos: sem comparação
+    await home.load();
+    expect(home.expenseComparison, isNull);
+  });
+
+  test('próxima cobrança: a de hoje vem antes das outras', () async {
+    final today = Dates.today();
+    final recurrences = _Recurrences()..netflixDay = today.day;
+    final home = HomeController(_Entries(), recurrences, _Salaries(), _Reserve());
+    await home.load();
+    expect(home.nextCharge?.recurrence.description, 'Netflix');
+    expect(home.nextCharge?.date, today);
+  });
+
+  test('reserva: meses de custos fixos cobertos e progresso até 6 meses', () async {
+    final reserve = _Reserve()..totalCents = (5590 + 120000) * 3;
+    final home = HomeController(_Entries(), _Recurrences(), _Salaries(), reserve);
+    await home.load();
+    expect(home.reserveTotalCents, (5590 + 120000) * 3);
+    expect(home.reserveMonths, closeTo(3, 0.001));
+    expect(home.reserveProgress, closeTo(0.5, 0.001));
+
+    reserve.totalCents = (5590 + 120000) * 9; // passou da meta: barra cheia
+    await home.load();
+    expect(home.reserveProgress, 1);
   });
 }

@@ -53,10 +53,15 @@ class SpeechService {
     return SpeechAvailability.ready;
   }
 
-  /// Começa a ouvir. `onText` recebe a transcrição parcial e a final.
-  Future<void> start({required void Function(String text, bool isFinal) onText}) async {
+  /// Começa a ouvir. `onText` recebe a transcrição parcial e a final; `onLevel`, o volume
+  /// (escala do aparelho, só para desenhar a onda).
+  Future<void> start({
+    required void Function(String text, bool isFinal) onText,
+    void Function(double level)? onLevel,
+  }) async {
     await _speech.listen(
       onResult: (SpeechRecognitionResult r) => onText(r.recognizedWords, r.finalResult),
+      onSoundLevelChange: onLevel == null ? null : (level) => onLevel(level),
       listenOptions: SpeechListenOptions(
         localeId: _localeId,
         listenFor: const Duration(seconds: 60),

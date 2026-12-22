@@ -24,6 +24,9 @@ class SettingsController extends ChangeNotifier {
   String baseUrl = AiProvider.openAiBaseUrl;
   PromptTemplates prompts = PromptTemplates.none;
 
+  /// Nome da saudação na tela inicial ("Boa tarde, Luis"). Nulo: só "Boa tarde".
+  String? userName;
+
   bool saving = false;
   String? errorMessage;
 
@@ -48,7 +51,15 @@ class SettingsController extends ChangeNotifier {
     baseUrl = await _settings.openAiBaseUrl();
     prompts = await _settings.prompts();
     onboardingDone = await _settings.onboardingDone();
+    userName = await _settings.userName();
     loaded = true;
+    notifyListeners();
+  }
+
+  Future<void> setUserName(String name) async {
+    await _settings.setUserName(name);
+    final v = name.trim();
+    userName = v.isEmpty ? null : v;
     notifyListeners();
   }
 

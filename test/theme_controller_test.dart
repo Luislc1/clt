@@ -29,11 +29,12 @@ void main() {
     expect(ThemeController(_Settings(), dark: true).isDark, isTrue);
   });
 
-  test('cada tema leva a própria paleta; microfone vermelho nos dois', () {
+  test('cada tema leva a própria paleta; microfone vermelho ao gravar nos dois', () {
     final light = AppTheme.light();
     final dark = AppTheme.dark();
     expect(light.brightness, Brightness.light);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFF4F6F1)); // Fundo do mídia kit v2
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF050505)); // black piano
     expect(light.extension<AppPalette>(), AppPalette.light);
     expect(dark.extension<AppPalette>(), AppPalette.dark);
     for (final p in [AppPalette.light, AppPalette.dark]) {
