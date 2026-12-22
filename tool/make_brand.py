@@ -1,24 +1,27 @@
-"""Gera os ícones PNG e os SVGs da marca CLT: moeda amarela sobre fundo verde.
+"""Gera os ícones PNG e os SVGs da marca CLT (mídia kit v2).
 
-Mesma geometria do CltSymbol (lib/views/widgets/clt_logo.dart), desenhada em 48x48.
+Ícone claro (padrão): quadrado amarelo da moeda com a moeda em traço de tinta.
+Ícone escuro: quadrado de tinta com a moeda amarela cheia e o cifrão em tinta.
+A moeda do app (CltSymbol em lib/views/widgets/clt_logo.dart) usa a mesma
+geometria, desenhada em 48x48.
+
 Uso: python make_brand.py <pasta assets/brand>
 """
 import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 OUT = Path(sys.argv[1])
 SS = 4  # supersampling
 
-GOLD = (0xF7, 0xC8, 0x43, 255)
-GOLD_LIGHT = (0xFF, 0xE2, 0x8A, 255)
-GOLD_DEEP = (0xC9, 0x8A, 0x12, 255)
-GOLD_EDGE = (0xA3, 0x6C, 0x08, 255)
-GREEN = (0x13, 0x92, 0x4C)
-GREEN_LIGHT = (0x1D, 0xAE, 0x5F)
-GREEN_DEEP = (0x0B, 0x6B, 0x37)
+GOLD = (0xF7, 0xC9, 0x48, 255)  # Moeda
+GOLD_LIGHT = (0xFF, 0xE0, 0x8A, 255)  # brilho
+GOLD_DEEP = (0xE9, 0xA8, 0x00, 255)  # aro
+COIN_INK = (0x7A, 0x4E, 0x00, 255)  # cifrão da moeda do app
+INK = (0x10, 0x20, 0x1A, 255)  # Tinta
+WHITE = (255, 255, 255, 255)
 
 DOLLAR = [  # cúbicas do "S" do cifrão
     ((29.5, 18.2), (28.6, 16.4), (26.6, 15.4), (24.0, 15.4)),
@@ -29,6 +32,9 @@ DOLLAR = [  # cúbicas do "S" do cifrão
     ((24.0, 32.6), (21.2, 32.6), (19.1, 31.6), (18.2, 29.6)),
 ]
 STUBS = [((24, 12.4), (24, 15.4)), ((24, 32.6), (24, 35.6))]
+
+# Moeda em traço do ícone claro: aro e cifrão em tinta (unidades de 48).
+RING_R, RING_W, OUTLINE_DOLLAR_W = 19.0, 2.4, 3.0
 
 
 def bezier(p0, p1, p2, p3, n=48):
@@ -53,8 +59,8 @@ class Coin:
     def p(self, u, v):
         return (self.cx + (u - 24) * self.k, self.cy + (v - 24) * self.k)
 
-    def disc(self, r, fill, dy=0.0):
-        x, y = self.p(24, 24 + dy)
+    def disc(self, r, fill):
+        x, y = self.p(24, 24)
         R = r * self.k
         self.d.ellipse((x - R, y - R, x + R, y + R), fill=fill)
 
@@ -97,85 +103,65 @@ class Coin:
         for a, b in STUBS:
             self.stroke([a, b], w, fill)
 
-    def full(self):
-        self.disc(22, GOLD_EDGE, dy=1.1)  # espessura da moeda
-        self.disc(22, GOLD_DEEP)  # aro
-        self.disc(19.6, GOLD)  # face
-        self.arc(17.6, 1.6, 194.4, 64.8, GOLD_LIGHT)  # brilho
-        self.ring(15.6, 1.4, GOLD_DEEP)
-        self.dollar(2.8, GOLD_DEEP)
+    def outline(self, color):
+        """Moeda em traço: aro e cifrão (ícone claro, adaptável e monocromático)."""
+        self.ring(RING_R, RING_W, color)
+        self.dollar(OUTLINE_DOLLAR_W, color)
+
+    def solid(self, dollar_color):
+        """Moeda cheia amarela (ícone escuro)."""
+        self.disc(RING_R + RING_W / 2, GOLD)
+        self.dollar(OUTLINE_DOLLAR_W, dollar_color)
 
 
-def radial_bg(size):
-    """Verde com luz suave no alto, escurecendo para as bordas."""
-    mask = Image.radial_gradient('L').resize((int(size * 1.5), int(size * 1.5)), Image.BICUBIC)
-    off = int(size * 0.25)
-    mask = mask.crop((off, int(off * 0.6), off + size, int(off * 0.6) + size))
-    light = Image.new('RGB', (size, size), GREEN_LIGHT)
-    deep = Image.new('RGB', (size, size), GREEN_DEEP)
-    mid = Image.composite(deep, light, mask)
-    return Image.blend(mid, Image.new('RGB', (size, size), GREEN), 0.35).convert('RGBA')
-
-
-def render(size, coin_r_px, background, shadow):
+def render(size, ring_px, background, draw):
+    """`ring_px`: raio externo da moeda em pixels; `draw(coin)` desenha nela."""
     S = size * SS
-    k = coin_r_px * SS / 22
-    img = radial_bg(S) if background else Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    if shadow:
-        sh = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-        Coin(ImageDraw.Draw(sh), S / 2, S / 2 + 1.8 * k, k).disc(22, (4, 40, 20, 120))
-        img = Image.alpha_composite(img, sh.filter(ImageFilter.GaussianBlur(2.2 * k)))
-    layer = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    Coin(ImageDraw.Draw(layer), S / 2, S / 2, k).full()
-    img = Image.alpha_composite(img, layer)
+    k = ring_px * SS / (RING_R + RING_W / 2)
+    img = Image.new('RGBA', (S, S), background or (0, 0, 0, 0))
+    draw(Coin(ImageDraw.Draw(img), S / 2, S / 2, k))
     return img.resize((size, size), Image.LANCZOS)
-
-
-def render_mono(size, coin_r_px):
-    S = size * SS
-    k = coin_r_px * SS / 22
-    mask = Image.new('L', (S, S), 0)
-    c = Coin(ImageDraw.Draw(mask), S / 2, S / 2, k)
-    c.disc(22, 255)
-    c.ring(15.6, 1.6, 0)
-    c.dollar(3.0, 0)
-    white = Image.new('RGBA', (S, S), (255, 255, 255, 255))
-    white.putalpha(mask)
-    return white.resize((size, size), Image.LANCZOS)
 
 
 # ---------- PNG ----------
 OUT.mkdir(parents=True, exist_ok=True)
-render(1024, 330, background=True, shadow=True).convert('RGB').save(OUT / 'app_icon.png')
-render(1024, 290, background=False, shadow=False).save(OUT / 'app_icon_foreground.png')
-render_mono(1024, 290).save(OUT / 'app_icon_monochrome.png')
+# A moeda ocupa ~55% do lado, como no mídia kit.
+ICON_RING = 290
+# Android adaptável: a área visível é ~2/3 do quadro de 108 dp.
+ADAPTIVE_RING = 196
+
+render(1024, ICON_RING, GOLD, lambda c: c.outline(INK)).convert('RGB').save(OUT / 'app_icon.png')
+render(1024, ICON_RING, INK, lambda c: c.solid(INK)).convert('RGB').save(OUT / 'app_icon_dark.png')
+# iOS 18 escuro: fundo transparente (o sistema escurece o fundo).
+render(1024, ICON_RING, None, lambda c: c.solid(INK)).save(OUT / 'app_icon_dark_transparent.png')
+render(1024, ADAPTIVE_RING, None, lambda c: c.outline(INK)).save(OUT / 'app_icon_foreground.png')
+render(1024, ADAPTIVE_RING, None, lambda c: c.outline(WHITE)).save(OUT / 'app_icon_monochrome.png')
 
 # ---------- SVG ----------
 S_PATH = ('M29.5 18.2C28.6 16.4 26.6 15.4 24 15.4C20.6 15.4 18.6 17.1 18.6 19.5'
           'C18.6 22.1 20.9 23 24 23.8C27.3 24.6 29.6 25.6 29.6 28.4'
           'C29.6 31 27.4 32.6 24 32.6C21.2 32.6 19.1 31.6 18.2 29.6'
           'M24 12.4V15.4M24 32.6V35.6')
-SHINE = 'M6.95 19.62A17.6 17.6 0 0 1 20.7 6.71'
+SHINE = 'M7.67 17.88A17.6 17.6 0 0 1 17.88 7.67'
 WORD = 'M26.4 33.9A14 14 0 1 1 26.4 14.1M38 10V38H56M62 10H84M73 10V38'
 
 
 def coin_svg():
+    """Moeda do app: aro ouro escuro, face amarela, brilho e cifrão marrom."""
     return (
-        '<circle cx="24" cy="24" r="22" fill="#C98A12"/>'
-        '<circle cx="24" cy="24" r="19.6" fill="#F7C843"/>'
-        f'<path d="{SHINE}" fill="none" stroke="#FFE28A" stroke-width="1.6" stroke-linecap="round"/>'
-        '<circle cx="24" cy="24" r="15.6" fill="none" stroke="#C98A12" stroke-width="1.4"/>'
-        f'<path d="{S_PATH}" fill="none" stroke="#C98A12" stroke-width="2.8" '
+        '<circle cx="24" cy="24" r="23" fill="#E9A800"/>'
+        '<circle cx="24" cy="24" r="19.2" fill="#F7C948"/>'
+        f'<path d="{SHINE}" fill="none" stroke="#FFE08A" stroke-width="1.6" stroke-linecap="round"/>'
+        f'<path d="{S_PATH}" fill="none" stroke="#7A4E00" stroke-width="3.2" '
         'stroke-linecap="round" stroke-linejoin="round"/>'
     )
 
 
-def coin_mono_svg(color):
+def coin_outline_svg(color):
     return (
-        f'<circle cx="24" cy="24" r="20.8" fill="none" stroke="{color}" stroke-width="2.4"/>'
-        f'<circle cx="24" cy="24" r="15.6" fill="none" stroke="{color}" stroke-width="1.2" '
-        'stroke-opacity="0.6"/>'
-        f'<path d="{S_PATH}" fill="none" stroke="{color}" stroke-width="2.8" '
+        f'<circle cx="24" cy="24" r="{RING_R}" fill="none" stroke="{color}" '
+        f'stroke-width="{RING_W}"/>'
+        f'<path d="{S_PATH}" fill="none" stroke="{color}" stroke-width="{OUTLINE_DOLLAR_W}" '
         'stroke-linecap="round" stroke-linejoin="round"/>'
     )
 
@@ -190,24 +176,31 @@ def svg(view_w, view_h, body, title='CLT'):
             f'role="img" aria-label="{title}"><title>{title}</title>{body}</svg>\n')
 
 
+def icon_svg(bg, coin, title):
+    # Mesma escala dos PNGs: raio externo da moeda = 290 de 1024.
+    scale = ICON_RING / (RING_R + RING_W / 2)
+    off = 512 - 24 * scale
+    return svg(1024, 1024, (
+        f'<rect width="1024" height="1024" fill="{bg}"/>'
+        f'<g transform="translate({off:.2f} {off:.2f}) scale({scale:.4f})">{coin}</g>'
+    ), title)
+
+
 files = {
     'simbolo.svg': svg(48, 48, coin_svg()),
-    'simbolo-mono-preto.svg': svg(48, 48, coin_mono_svg('#06110C')),
-    'simbolo-mono-branco.svg': svg(48, 48, coin_mono_svg('#FFFFFF')),
-    'logo.svg': svg(147, 48, coin_svg() + word_svg('#F3F6F4')),
-    'logo-mono-preto.svg': svg(147, 48, coin_mono_svg('#06110C') + word_svg('#06110C')),
-    'logo-mono-branco.svg': svg(147, 48, coin_mono_svg('#FFFFFF') + word_svg('#FFFFFF')),
-    'app_icon.svg': svg(1024, 1024, (
-        '<defs><radialGradient id="bg" cx="50%" cy="38%" r="75%">'
-        '<stop offset="0" stop-color="#1DAE5F"/><stop offset="0.55" stop-color="#13924C"/>'
-        '<stop offset="1" stop-color="#0B6B37"/></radialGradient>'
-        '<filter id="sh" x="-20%" y="-20%" width="140%" height="140%">'
-        '<feGaussianBlur stdDeviation="33"/></filter></defs>'
-        '<rect width="1024" height="1024" fill="url(#bg)"/>'
-        '<circle cx="512" cy="539" r="330" fill="#04281480" filter="url(#sh)"/>'
-        '<g transform="translate(152 152) scale(15)">'
-        '<circle cx="24" cy="25.1" r="22" fill="#A36C08"/>' + coin_svg() + '</g>'
-    ), 'CLT — ícone do app'),
+    'simbolo-mono-preto.svg': svg(48, 48, coin_outline_svg('#10201A')),
+    'simbolo-mono-branco.svg': svg(48, 48, coin_outline_svg('#FFFFFF')),
+    'logo.svg': svg(147, 48, coin_svg() + word_svg('#10201A')),
+    'logo-mono-preto.svg': svg(147, 48, coin_outline_svg('#10201A') + word_svg('#10201A')),
+    'logo-mono-branco.svg': svg(147, 48, coin_outline_svg('#FFFFFF') + word_svg('#FFFFFF')),
+    'app_icon.svg': icon_svg('#F7C948', coin_outline_svg('#10201A'), 'CLT — ícone do app'),
+    'app_icon_dark.svg': icon_svg(
+        '#10201A',
+        f'<circle cx="24" cy="24" r="{RING_R + RING_W / 2}" fill="#F7C948"/>'
+        f'<path d="{S_PATH}" fill="none" stroke="#10201A" stroke-width="{OUTLINE_DOLLAR_W}" '
+        'stroke-linecap="round" stroke-linejoin="round"/>',
+        'CLT — ícone escuro',
+    ),
 }
 for name, content in files.items():
     (OUT / name).write_text(content, encoding='utf-8')

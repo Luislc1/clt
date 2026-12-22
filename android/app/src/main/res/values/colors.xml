@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#13924C</color>
-    <!-- Tela de abertura branca, como o tema claro (padrão). No modo escuro do sistema: values-night -->
-    <color name="splash_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#F7C948</color>
+    <!-- Abertura no Fundo do tema claro (padrão). No modo escuro do sistema: values-night -->
+    <color name="splash_background">#F4F6F1</color>
 </resources>
