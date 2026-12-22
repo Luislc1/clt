@@ -43,6 +43,16 @@ class Dates {
     return _capitalize(_weekdayDay.format(day));
   }
 
+  /// Data curta no card de confirmação: "Hoje", "Ontem", "Amanhã" ou "18/12/2026".
+  static String shortDay(DateTime d, {DateTime? today}) {
+    final t = today ?? Dates.today();
+    final day = DateTime(d.year, d.month, d.day);
+    if (day == t) return 'Hoje';
+    if (day == DateTime(t.year, t.month, t.day - 1)) return 'Ontem';
+    if (day == DateTime(t.year, t.month, t.day + 1)) return 'Amanhã';
+    return toBr(day);
+  }
+
   static String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   static String refMonth(DateTime d) =>

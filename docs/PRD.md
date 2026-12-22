@@ -12,7 +12,7 @@
 
 ## 1. Visão geral
 
-O CLT é um app de controle financeiro pessoal em que o usuário **fala o gasto** e o app transforma a fala num lançamento estruturado (valor, produto, lugar, data, categoria). Antes de salvar, o usuário sempre **confirma** os dados numa tela de revisão.
+O CLT é um app de controle financeiro pessoal em que o usuário **fala o gasto** e o app transforma a fala num lançamento estruturado. Antes de salvar, um card sobe de baixo perguntando se **valor, categoria e data** estão certos, e o usuário confirma com um toque.
 
 ### 1.1 Problema
 Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixando de registrar gastos pequenos. Assinaturas e compras parceladas no cartão ficam "esquecidas" porque se repetem por vários meses sem ninguém lançar.
@@ -36,7 +36,7 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 1. Cadastro, teste, troca e remoção da chave de API do Gemini.
 2. Lançamento por voz com transcrição em português.
 3. Interpretação da fala pela IA, com saída estruturada (JSON).
-4. Tela de confirmação obrigatória antes de salvar.
+4. Card de confirmação obrigatório antes de salvar (valor, categoria e data).
 5. Categorias padrão, incluindo **Outro** com campo de texto.
 6. Compras pela internet (canal "online").
 7. Recorrências: **assinaturas**, **contas fixas** e **compras parceladas**, lançadas automaticamente todo mês.
@@ -75,37 +75,31 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 - Se o usuário não falar nada ou a transcrição vier vazia, o app avisa e não chama a IA.
 - O áudio **não é gravado em arquivo nem armazenado**.
 
-### RF-03 · Confirmação obrigatória
-Nenhum lançamento feito por voz é salvo sem passar por esta tela. Ela mostra, editáveis:
+### RF-03 · Confirmação obrigatória (card)
+Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA responde, a própria folha de gravação vira um **card** com o título "Os dados estão certos?" e **só três itens**:
 
-| Campo | Obrigatório | Observação |
+| Item | Obrigatório | Como corrige |
 |---|---|---|
-| Tipo | Sim | Despesa ou receita |
-| **Valor** | Sim | Em reais, > 0 |
-| **Produto / descrição** | Sim | O que foi comprado ou pago |
-| **Lugar** | Sim em despesas | Loja, restaurante, site, app, serviço |
-| **Data** | Sim | Padrão: hoje |
-| Categoria | Sim | Chips. Se for "Outro", aparece um campo de texto obrigatório |
-| Canal | Sim | Presencial ou online |
-| Forma de pagamento | Não | Crédito, débito, Pix, dinheiro, outro |
-| Recorrência | Sim | Nenhuma, assinatura, conta fixa ou parcelado |
-| Parcelas | Só se parcelado | 2 a 48 |
-| Dia da cobrança | Se recorrente | 1 a 31 |
+| **Valor** | Sim, > 0 | Toque: vira campo de digitar ali mesmo |
+| **Categoria** | Sim | Toque: abre os chips dentro do card |
+| **Data** | Sim (padrão: hoje) | Toque: calendário. Mostra "Hoje", "Ontem" ou dd/mm/aaaa |
 
-- Campos que a IA não conseguiu preencher aparecem **destacados** ("Falta informar"), e o botão Confirmar fica desabilitado até todos os obrigatórios estarem válidos.
-- A transcrição original aparece no topo, em texto menor, para o usuário comparar.
-- Botões: **Corrigir** (volta para gravar de novo) e **Confirmar** (salva).
+- Não há abas nem outros campos. Produto, lugar, canal, pagamento e recorrência vêm da IA e são salvos como vieram. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
+- Se a IA entendeu assinatura, conta fixa ou parcelado, uma linha abaixo dos itens avisa (ex.: "Parcelado: 3x de R$ 150,00, uma por mês").
+- Item que a IA não conseguiu preencher aparece em ouro ("Toque para informar"), e o botão fica desabilitado até os três estarem válidos.
+- A transcrição aparece embaixo do título, em texto menor.
+- Botões: **Gravar de novo** e **Sim, lançar**. O X fecha sem salvar.
 
 ### RF-04 · Categorias e opção "Outro"
 - Categorias padrão de despesa: Alimentação, Mercado, Transporte, Moradia, Contas da casa, Saúde, Educação, Lazer, Compras online, Assinaturas, Vestuário, Pets, Cuidados pessoais, Outro.
 - Categorias padrão de receita: Salário, Renda extra, Outra receita.
-- Quando a IA **não entende o nicho do gasto**, ela devolve a categoria `outro`. Na confirmação, aparece o campo **"Qual categoria?"**, de texto obrigatório.
-- O texto digitado fica salvo no lançamento (`custom_category`). Uma opção **"Salvar como nova categoria"** cria uma categoria personalizada, que passa a aparecer nos chips e na lista enviada à IA.
+- Quando a IA **não entende o nicho do gasto**, ela devolve a categoria `outro` com um nome sugerido (`categoria_outro`). O card mostra "Outro · Hobbies", e o nome sugerido fica salvo no lançamento (`custom_category`).
+- Categorias personalizadas (`CategoryRepository.createCustom`) continuam suportadas no banco e na lista enviada à IA, mas o card não tem campo de texto para criá-las.
 
 ### RF-05 · Compras pela internet
 - A IA marca canal **online** quando a fala citar site, app, "pela internet", Mercado Livre, Shopee, Amazon, iFood etc.
 - Em compras online, **Lugar** é a loja ou o site.
-- O canal pode ser trocado manualmente na confirmação.
+- O canal não aparece no card; fica como a IA entendeu.
 
 ### RF-06 · Recorrências (assinaturas, contas fixas e parcelas)
 Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal** e são lançados sozinhos.
@@ -122,7 +116,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Tela **Fixos do mês**: lista as recorrências ativas, o total mensal comprometido e o progresso das parcelas. Permite **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica) e editar valor e dia.
 
 ### RF-07 · Lançamento manual
-- Botão "+" abre a mesma tela de confirmação, vazia e com data de hoje.
+- Botão "+" abre o mesmo card, já digitando o valor, com a lista de categorias aberta e data de hoje. Só no manual aparece a escolha **Despesa / Receita**.
+- Recorrências (assinatura, conta fixa, parcelado) são criadas pela voz.
 - Funciona sem chave e sem internet.
 
 ### RF-08 · Tela inicial
@@ -134,7 +129,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
-- Tocar num lançamento abre a tela de edição (mesmo formulário da confirmação).
+- Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.
 - Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
 
 ### RF-10 · Resumo por categoria
@@ -153,13 +148,13 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | RN-01 | Valores são guardados em **centavos inteiros** (`amount_cents`). Nunca usar `double` para dinheiro no banco. |
 | RN-02 | Datas são guardadas como texto `AAAA-MM-DD`. A IA recebe a data de hoje para resolver "ontem", "sexta passada", "dia 10". |
 | RN-03 | Data padrão é hoje. Data futura só é aceita com aviso, e nunca para lançamento não recorrente além de 1 dia. |
-| RN-04 | Categoria "Outro" exige texto em `custom_category`. |
-| RN-05 | Despesa exige Lugar. Receita não. |
+| RN-04 | Categoria "Outro" pode ter um nome em `custom_category` (sugerido pela IA). Não é obrigatório. |
+| RN-05 | Só valor, categoria e data são obrigatórios. Lugar e produto são opcionais; sem produto, a descrição é o nome da categoria. |
 | RN-06 | Parcelado: valor da parcela = valor total ÷ parcelas, arredondado ao centavo. A diferença de arredondamento entra na 1ª parcela. |
 | RN-07 | Cada recorrência gera **no máximo um lançamento por mês** (`UNIQUE(recurrence_id, ref_month)`). |
 | RN-08 | Recorrência cancelada mantém todos os lançamentos já gerados. |
 | RN-09 | Nada vindo da IA é salvo sem confirmação do usuário. |
-| RN-10 | A resposta da IA é validada no app. Categoria desconhecida vira `outro`; valor inválido vira vazio e o campo é destacado. |
+| RN-10 | A resposta da IA é validada no app. Categoria desconhecida vira `outro`; valor inválido vira vazio e o item é destacado no card. |
 
 ---
 
@@ -169,24 +164,23 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 1. Usuário segura o microfone e fala: "Almocei no Restaurante da Maria, 32 reais, no Pix".
 2. O texto aparece em tempo real. Usuário solta.
 3. App envia o texto ao Gemini → recebe JSON.
-4. Tela de confirmação: Despesa · R$ 32,00 · Almoço · Restaurante da Maria · hoje · Alimentação · Presencial · Pix · Sem recorrência.
-5. Usuário toca Confirmar → lançamento salvo → volta à tela inicial com o saldo atualizado e um aviso "Lançado".
+4. Sobe o card "Os dados estão certos?": −R$ 32,00 · Alimentação · Hoje.
+5. Usuário toca Sim, lançar → lançamento salvo → volta à tela inicial com o saldo atualizado e um aviso "Lançado".
 
 ### 5.2 Assinatura
 1. "Assinei o Claude, 110 reais por mês, cobra todo dia 5 no cartão".
-2. Confirmação: Assinaturas · Online · Crédito · Recorrência: assinatura · Dia 5.
-3. Confirmar → cria recorrência → lança o mês atual (se hoje ≥ dia 5) → próximos meses entram sozinhos.
+2. Card: −R$ 110,00 · Assinaturas · Hoje, com a linha "Assinatura: lançada todo dia 5".
+3. Sim, lançar → cria recorrência → lança o mês atual (se hoje ≥ dia 5) → próximos meses entram sozinhos.
 
 ### 5.3 Parcelado
 1. "Comprei um fone na Amazon, 450 reais em 3 vezes".
-2. Confirmação: Compras online · Amazon · Parcelado · 3x de R$ 150,00 · Dia da cobrança = dia de hoje.
-3. Confirmar → 3 lançamentos ao longo de 3 meses ("Fone (1/3)", "(2/3)", "(3/3)").
+2. Card: Valor total −R$ 450,00 · Compras online · Hoje, com a linha "Parcelado: 3x de R$ 150,00, uma por mês".
+3. Sim, lançar → 3 lançamentos ao longo de 3 meses ("Fone (1/3)", "(2/3)", "(3/3)").
 
 ### 5.4 Categoria não reconhecida
 1. "Paguei 80 reais na aula de cerâmica".
-2. A IA devolve `outro`. Confirmação mostra o campo "Qual categoria?".
-3. Usuário escreve "Hobbies" e marca "Salvar como nova categoria".
-4. Próximas falas sobre cerâmica podem cair em "Hobbies".
+2. A IA devolve `outro` com a sugestão "Hobbies". O card mostra "Outro · Hobbies".
+3. Usuário confirma (ou toca em Categoria e escolhe outra).
 
 ---
 
@@ -209,8 +203,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ## 7. Critérios de aceite (resumo)
 
 - [ ] Sem chave salva, a primeira tela é Configurar IA. Chave inválida não é salva e mostra erro claro.
-- [ ] Segurar o microfone transcreve em pt-BR em tempo real. Soltar abre a confirmação em até ~3 s.
-- [ ] Confirmar fica desabilitado enquanto faltar valor, produto, data ou lugar (em despesa), ou o texto de "Outro".
+- [ ] Segurar o microfone transcreve em pt-BR em tempo real. Soltar mostra o card de confirmação em até ~3 s.
+- [ ] O card mostra só valor, categoria e data. "Sim, lançar" fica desabilitado só enquanto faltar um desses três.
 - [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
 - [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
 - [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.

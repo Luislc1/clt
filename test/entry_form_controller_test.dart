@@ -1,0 +1,164 @@
+import 'package:clt/controllers/entry_form_controller.dart';
+import 'package:clt/core/utils/dates.dart';
+import 'package:clt/data/repositories/category_repository.dart';
+import 'package:clt/data/repositories/entry_repository.dart';
+import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/models/category.dart';
+import 'package:clt/models/entry.dart';
+import 'package:clt/models/entry_draft.dart';
+import 'package:clt/models/enums.dart';
+import 'package:clt/models/recurrence.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _categories = [
+  EntryCategory(id: 1, slug: 'transporte', name: 'Transporte', kind: EntryType.expense, icon: ''),
+  EntryCategory(id: 2, slug: 'outro', name: 'Outro', kind: EntryType.expense, icon: ''),
+  EntryCategory(id: 3, slug: 'salario', name: 'Salário', kind: EntryType.income, icon: ''),
+];
+
+class _Categories extends Fake implements CategoryRepository {
+  @override
+  Future<List<EntryCategory>> all({EntryType? kind}) async => _categories;
+}
+
+class _Entries extends Fake implements EntryRepository {
+  final inserted = <Entry>[];
+
+  @override
+  Future<int> insert(Entry entry) async {
+    inserted.add(entry);
+    return inserted.length;
+  }
+}
+
+class _Recurrences extends Fake implements RecurrenceRepository {
+  final inserted = <Recurrence>[];
+
+  @override
+  Future<int> insert(Recurrence r) async {
+    inserted.add(r);
+    return inserted.length;
+  }
+
+  @override
+  Future<int> materializeDue(DateTime today) async => 0;
+}
+
+void main() {
+  late _Entries entries;
+  late _Recurrences recurrences;
+
+  Future<EntryFormController> controllerFor(EntryDraft draft) async {
+    final c = EntryFormController(
+      draft: draft,
+      categories: _Categories(),
+      entries: entries,
+      recurrences: recurrences,
+    );
+    await c.init();
+    return c;
+  }
+
+  setUp(() {
+    entries = _Entries();
+    recurrences = _Recurrences();
+  });
+
+  test('voz: só valor, categoria e data são obrigatórios (sem produto e sem lugar)', () async {
+    final c = await controllerFor(
+      EntryDraft(amountCents: 4500, categorySlug: 'transporte', source: EntrySource.voice),
+    );
+    expect(c.fromVoice, isTrue);
+    expect(c.draft.date, Dates.today());
+    expect(c.errors, isEmpty);
+    expect(c.canConfirm, isTrue);
+  });
+
+  test('falta valor: destaca e libera depois de digitar', () async {
+    final c = await controllerFor(EntryDraft.manual(Dates.today()));
+    expect(c.isManual, isTrue);
+    expect(c.errors.keys, containsAll([EntryField.amount, EntryField.category]));
+    c.setAmountText('45,90');
+    c.selectCategory('transporte');
+    expect(c.draft.amountCents, 4590);
+    expect(c.canConfirm, isTrue);
+  });
+
+  test('data além de amanhã bloqueia; amanhã só avisa', () async {
+    final c = await controllerFor(EntryDraft(amountCents: 100, categorySlug: 'transporte'));
+    final today = Dates.today();
+    c.setDate(DateTime(today.year, today.month, today.day + 2));
+    expect(c.errors[EntryField.date], isNotNull);
+    c.setDate(DateTime(today.year, today.month, today.day + 1));
+    expect(c.errors, isEmpty);
+    expect(c.dateWarning, isNotNull);
+  });
+
+  test('salva com a descrição da IA, ou o nome da categoria quando não houver', () async {
+    var c = await controllerFor(
+      EntryDraft(
+        amountCents: 4500,
+        description: 'Combustível',
+        place: 'Posto',
+        categorySlug: 'transporte',
+        source: EntrySource.voice,
+      ),
+    );
+    expect(await c.confirm(), isTrue);
+    expect(entries.inserted.last.description, 'Combustível');
+    expect(entries.inserted.last.place, 'Posto');
+
+    c = await controllerFor(EntryDraft(amountCents: 4500, categorySlug: 'transporte'));
+    expect(await c.confirm(), isTrue);
+    expect(entries.inserted.last.description, 'Transporte');
+  });
+
+  test('"Outro" sem texto obrigatório; o nome sugerido vira a descrição', () async {
+    final c = await controllerFor(
+      EntryDraft(amountCents: 8000, categorySlug: 'outro', customCategory: 'Hobbies'),
+    );
+    expect(c.errors, isEmpty);
+    expect(c.categoryLabel, 'Outro · Hobbies');
+    expect(await c.confirm(), isTrue);
+    expect(entries.inserted.last.description, 'Hobbies');
+    expect(entries.inserted.last.customCategory, 'Hobbies');
+
+    c.selectCategory('transporte');
+    expect(c.draft.customCategory, isNull);
+  });
+
+  test('trocar para receita limpa a categoria de despesa e a recorrência', () async {
+    final c = await controllerFor(
+      EntryDraft(
+        amountCents: 100,
+        categorySlug: 'transporte',
+        recurrence: RecurrenceKind.subscription,
+        billingDay: 5,
+      ),
+    );
+    c.setType(EntryType.income);
+    expect(c.selectedCategory, isNull);
+    expect(c.draft.recurrence, RecurrenceKind.none);
+    expect(c.categories.map((e) => e.slug), ['salario']);
+  });
+
+  test('parcelado vindo da voz vira recorrência com o valor dividido', () async {
+    final c = await controllerFor(
+      EntryDraft(
+        amountCents: 60000,
+        categorySlug: 'transporte',
+        recurrence: RecurrenceKind.installment,
+        installments: 3,
+        source: EntrySource.voice,
+      ),
+    );
+    expect(c.installmentPreview, (20000, 20000));
+    expect(await c.confirm(), isTrue);
+    expect(entries.inserted, isEmpty);
+    final r = recurrences.inserted.single;
+    expect(r.amountCents, 20000);
+    expect(r.totalInstallments, 3);
+    expect(r.billingDay, Dates.today().day);
+    expect(r.description, 'Transporte');
+  });
+}

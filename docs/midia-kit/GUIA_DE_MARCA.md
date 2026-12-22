@@ -50,7 +50,7 @@ Contraste: texto secundário e apagado passam 4,5:1 sobre o verde-noite. Ouro so
 
 | Papel | Fonte | Peso | Exemplo |
 |---|---|---|---|
-| Títulos | **Sora** | 600 | "Confira o lançamento" |
+| Títulos | **Sora** | 600 | "Os dados estão certos?" |
 | Interface e texto | **Inter** | 400 / 500 / 600 | Rótulos, campos, listas |
 | Valores | **JetBrains Mono** | 400 / 500 | R$ 1.234,56 |
 

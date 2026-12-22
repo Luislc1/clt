@@ -8,7 +8,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
 import '../../models/entry_draft.dart';
-import '../entry/entry_form_view.dart';
+import '../entry/confirm_entry_sheet.dart';
 import '../history/history_view.dart';
 import '../recurrences/recurrences_view.dart';
 import '../settings/api_key_view.dart';
@@ -55,7 +55,7 @@ class HomeView extends StatelessWidget {
                 for (final e in home.latest)
                   EntryTile(
                     entry: e,
-                    onTap: () => EntryFormView.open(context, EntryDraft.fromEntry(e)),
+                    onTap: () => ConfirmEntrySheet.show(context, EntryDraft.fromEntry(e)),
                     onDelete: () => home.delete(e.id!),
                   ),
               if (home.entries.length > HomeController.latestCount)
@@ -97,7 +97,7 @@ class HomeView extends StatelessWidget {
                 icon: const Icon(Icons.add_rounded),
                 color: AppColors.textSecondary,
                 iconSize: 28,
-                onPressed: () => EntryFormView.open(context, EntryDraft.manual(Dates.today())),
+                onPressed: () => ConfirmEntrySheet.show(context, EntryDraft.manual(Dates.today())),
               ),
             ],
           ),
@@ -108,7 +108,7 @@ class HomeView extends StatelessWidget {
 
   static bool _voiceOpen = false;
 
-  /// Fluxo de voz: checa chave e internet, grava, interpreta e abre a confirmação (RF-02).
+  /// Fluxo de voz: checa chave e internet, grava, interpreta e confirma no mesmo card (RF-02).
   static Future<void> _openVoice(BuildContext context, {required bool hold}) async {
     if (_voiceOpen) return;
     _voiceOpen = true;
@@ -134,7 +134,7 @@ class HomeView extends StatelessWidget {
       case VoicePrecheck.offline:
         if (!context.mounted) return;
         messenger.showSnackBar(const SnackBar(content: Text('Sem conexão: lance manualmente')));
-        await EntryFormView.open(context, EntryDraft.manual(Dates.today()));
+        await ConfirmEntrySheet.show(context, EntryDraft.manual(Dates.today()));
         return;
       case VoicePrecheck.ok:
         break;
@@ -142,28 +142,24 @@ class HomeView extends StatelessWidget {
     if (!context.mounted) return;
 
     voice.start(hold: hold);
-    final result = await showModalBottomSheet<Object?>(
+    final result = await showModalBottomSheet<VoiceSheetAction>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       isDismissible: false,
       enableDrag: false,
       builder: (_) => const VoiceSheet(),
     );
     if (!context.mounted) return;
 
-    if (result is EntryDraft) {
-      final saved = await EntryFormView.open(context, result);
-      voice.reset();
-      // "Corrigir" na confirmação: grava de novo.
-      if (saved == false && context.mounted) return _runVoice(context, hold: false);
-      return;
-    }
     final said = voice.transcript.trim();
     voice.reset();
-    if (result == VoiceSheetAction.manual) {
+    if (result == VoiceSheetAction.saved) {
+      ConfirmEntrySheet.notifySaved(context, editing: false);
+    } else if (result == VoiceSheetAction.manual) {
       // Mantém o que foi dito como referência no lançamento manual (RF-11).
       final draft = EntryDraft.manual(Dates.today())..transcript = said.isEmpty ? null : said;
-      await EntryFormView.open(context, draft);
+      await ConfirmEntrySheet.show(context, draft);
     } else if (result == VoiceSheetAction.apiKey) {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApiKeyView()));
     }

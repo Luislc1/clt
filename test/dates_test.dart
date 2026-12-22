@@ -38,4 +38,12 @@ void main() {
     expect(Dates.dayHeader(DateTime(2026, 12, 20), today: today), 'Ontem');
     expect(Dates.dayHeader(DateTime(2026, 12, 18), today: today), 'Sexta-feira, 18 de dezembro');
   });
+
+  test('data curta do card: hoje, ontem, amanhã e virada de mês', () {
+    final today = DateTime(2026, 12, 1);
+    expect(Dates.shortDay(today, today: today), 'Hoje');
+    expect(Dates.shortDay(DateTime(2026, 11, 30), today: today), 'Ontem');
+    expect(Dates.shortDay(DateTime(2026, 12, 2), today: today), 'Amanhã');
+    expect(Dates.shortDay(DateTime(2026, 11, 18), today: today), '18/11/2026');
+  });
 }

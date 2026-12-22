@@ -1,0 +1,167 @@
+import 'package:clt/core/theme/app_theme.dart';
+import 'package:clt/data/repositories/category_repository.dart';
+import 'package:clt/data/repositories/entry_repository.dart';
+import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/models/category.dart';
+import 'package:clt/models/entry.dart';
+import 'package:clt/models/entry_draft.dart';
+import 'package:clt/models/enums.dart';
+import 'package:clt/views/entry/confirm_entry_sheet.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+const _categories = [
+  EntryCategory(
+    id: 1,
+    slug: 'transporte',
+    name: 'Transporte',
+    kind: EntryType.expense,
+    icon: 'directions_car',
+  ),
+  EntryCategory(
+    id: 2,
+    slug: 'mercado',
+    name: 'Mercado',
+    kind: EntryType.expense,
+    icon: 'shopping_cart',
+  ),
+  EntryCategory(id: 3, slug: 'salario', name: 'Salário', kind: EntryType.income, icon: 'payments'),
+];
+
+class _Categories extends Fake implements CategoryRepository {
+  @override
+  Future<List<EntryCategory>> all({EntryType? kind}) async => _categories;
+}
+
+class _Entries extends Fake implements EntryRepository {
+  final inserted = <Entry>[];
+
+  @override
+  Future<int> insert(Entry entry) async {
+    inserted.add(entry);
+    return 1;
+  }
+}
+
+class _Recurrences extends Fake implements RecurrenceRepository {}
+
+void main() {
+  late _Entries entries;
+  late int saved;
+  late int recordAgain;
+
+  Future<void> pump(WidgetTester tester, EntryDraft draft, {bool voice = false}) async {
+    entries = _Entries();
+    saved = 0;
+    recordAgain = 0;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<CategoryRepository>.value(value: _Categories()),
+          Provider<EntryRepository>.value(value: entries),
+          Provider<RecurrenceRepository>.value(value: _Recurrences()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: Material(
+                child: ConfirmEntrySheet(
+                  draft: draft,
+                  onSaved: () => saved++,
+                  onClose: () {},
+                  onRecordAgain: voice ? () => recordAgain++ : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('voz: mostra só valor, categoria e data e lança com um toque', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(
+        amountCents: 4500,
+        description: 'Combustível',
+        place: 'Posto',
+        categorySlug: 'transporte',
+        source: EntrySource.voice,
+        transcript: 'Gastei 45 no posto hoje',
+      ),
+      voice: true,
+    );
+
+    expect(find.text('Os dados estão certos?'), findsOneWidget);
+    expect(find.text('Valor'), findsOneWidget);
+    expect(find.text('Categoria'), findsOneWidget);
+    expect(find.text('Data'), findsOneWidget);
+    expect(find.text('Transporte'), findsOneWidget);
+    expect(find.text('Hoje'), findsOneWidget);
+    // Nada de produto, lugar, canal ou pagamento na tela.
+    expect(find.text('Posto'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Despesa'), findsNothing);
+
+    await tester.tap(find.text('Gravar de novo'));
+    expect(recordAgain, 1);
+
+    await tester.tap(find.text('Sim, lançar'));
+    await tester.pumpAndSettle();
+    expect(saved, 1);
+    expect(entries.inserted.single.amountCents, 4500);
+    expect(entries.inserted.single.description, 'Combustível');
+  });
+
+  testWidgets('corrige valor e categoria tocando no item', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(amountCents: 4500, categorySlug: 'transporte', source: EntrySource.voice),
+      voice: true,
+    );
+
+    await tester.tap(find.text('Valor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '52,30');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('Categoria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mercado'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChoiceChip), findsNothing);
+
+    await tester.tap(find.text('Sim, lançar'));
+    await tester.pumpAndSettle();
+    expect(entries.inserted.single.amountCents, 5230);
+    expect(entries.inserted.single.categoryId, 2);
+  });
+
+  testWidgets('manual: abre digitando o valor e com a lista de categorias', (tester) async {
+    await pump(tester, EntryDraft.manual(DateTime.now()));
+
+    expect(find.text('Novo lançamento'), findsOneWidget);
+    expect(find.text('Despesa'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(2));
+    final lancar = find.widgetWithText(FilledButton, 'Lançar');
+    expect(tester.widget<FilledButton>(lancar).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '30');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Transporte'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(lancar).onPressed, isNotNull);
+
+    await tester.tap(find.text('Receita'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'Salário'), findsOneWidget);
+    expect(tester.widget<FilledButton>(lancar).onPressed, isNull);
+  });
+}

@@ -11,18 +11,11 @@ import '../models/entry_draft.dart';
 import '../models/enums.dart';
 import '../models/recurrence.dart';
 
-enum EntryField {
-  amount,
-  description,
-  place,
-  date,
-  category,
-  customCategory,
-  installments,
-  billingDay,
-}
+/// Os únicos campos que o usuário confere e corrige: valor, categoria e data.
+enum EntryField { amount, category, date }
 
-/// Tela de confirmação / edição (RF-03, RF-04, RF-06, RF-07, RF-09).
+/// Card de confirmação (voz), lançamento manual e edição (RF-03, RF-07, RF-09).
+/// O resto (produto, lugar, canal, pagamento, recorrência) vem da IA e é salvo como veio.
 class EntryFormController extends ChangeNotifier {
   EntryFormController({
     required this.draft,
@@ -41,35 +34,50 @@ class EntryFormController extends ChangeNotifier {
   List<EntryCategory> _allCategories = const [];
   bool loading = true;
   bool saving = false;
-  bool saveAsNewCategory = false;
   String? errorMessage;
 
   bool get isEditing => draft.editingEntryId != null;
-  bool get fromVoice => draft.source == EntrySource.voice;
+  bool get fromVoice => draft.source == EntrySource.voice && !isEditing;
+  bool get isManual => !fromVoice && !isEditing;
 
   List<EntryCategory> get categories => _allCategories.where((c) => c.kind == draft.type).toList();
 
   EntryCategory? get selectedCategory =>
       _allCategories.where((c) => c.slug == draft.categorySlug).firstOrNull;
 
-  bool get showCustomCategory => selectedCategory?.isOther ?? false;
+  /// Nome que aparece no card: em "Outro", junto com o nome sugerido pela IA, se houver.
+  String? get categoryLabel {
+    final c = selectedCategory;
+    if (c == null) return null;
+    final custom = c.isOther ? draft.customCategory : null;
+    return custom == null ? c.name : '${c.name} · $custom';
+  }
 
   Future<void> init() async {
     _allCategories = await _categoriesRepo.all();
     if (draft.categorySlug == null && draft.categoryId != null) {
       draft.categorySlug = _allCategories.where((c) => c.id == draft.categoryId).firstOrNull?.slug;
     }
-    draft.date ??= Dates.today();
+    final d = draft.date ?? Dates.today();
+    draft.date = DateTime(d.year, d.month, d.day);
     loading = false;
     notifyListeners();
   }
 
-  // ---------- edição dos campos ----------
+  // ---------- edição ----------
+  /// Só aparece no lançamento manual: na voz, quem decide é a IA.
   void setType(EntryType type) {
     if (draft.type == type) return;
     draft.type = type;
-    if (selectedCategory?.kind != type) draft.categorySlug = null;
-    if (type == EntryType.income) draft.recurrence = RecurrenceKind.none;
+    if (selectedCategory?.kind != type) {
+      draft.categorySlug = null;
+      draft.customCategory = null;
+    }
+    if (type == EntryType.income) {
+      draft.recurrence = RecurrenceKind.none;
+      draft.installments = null;
+      draft.billingDay = null;
+    }
     notifyListeners();
   }
 
@@ -78,36 +86,16 @@ class EntryFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDescription(String v) =>
-      _set(() => draft.description = v.trim().isEmpty ? null : v.trim());
-  void setPlace(String v) => _set(() => draft.place = v.trim().isEmpty ? null : v.trim());
-  void setDate(DateTime d) => _set(() => draft.date = DateTime(d.year, d.month, d.day));
-  void setCustomCategory(String v) =>
-      _set(() => draft.customCategory = v.trim().isEmpty ? null : v.trim());
-  void setSaveAsNewCategory(bool v) => _set(() => saveAsNewCategory = v);
-  void setChannel(Channel c) => _set(() => draft.channel = c);
-  void setPayment(PaymentMethod? p) => _set(() => draft.paymentMethod = p);
+  void setDate(DateTime d) {
+    draft.date = DateTime(d.year, d.month, d.day);
+    notifyListeners();
+  }
 
-  void selectCategory(String slug) => _set(() {
+  void selectCategory(String slug) {
+    if (draft.categorySlug == slug) return;
     draft.categorySlug = slug;
-    if (!showCustomCategory) {
-      draft.customCategory = null;
-      saveAsNewCategory = false;
-    }
-  });
-
-  void setRecurrence(RecurrenceKind kind) => _set(() {
-    draft.recurrence = kind;
-    if (kind.isRecurring) draft.billingDay ??= (draft.date ?? Dates.today()).day;
-    if (kind == RecurrenceKind.installment) draft.installments ??= 2;
-    if (kind != RecurrenceKind.installment) draft.installments = null;
-  });
-
-  void setInstallments(int n) => _set(() => draft.installments = n.clamp(2, 48));
-  void setBillingDay(int d) => _set(() => draft.billingDay = d.clamp(1, 31));
-
-  void _set(VoidCallback change) {
-    change();
+    // O nome sugerido pela IA só vale para a categoria "Outro".
+    if (!(selectedCategory?.isOther ?? false)) draft.customCategory = null;
     notifyListeners();
   }
 
@@ -116,29 +104,15 @@ class EntryFormController extends ChangeNotifier {
   Map<EntryField, String> get errors {
     final e = <EntryField, String>{};
     if (draft.amountCents == null || draft.amountCents! <= 0) {
-      e[EntryField.amount] = 'Falta informar o valor';
+      e[EntryField.amount] = 'Falta o valor';
     }
-    if (draft.description == null) e[EntryField.description] = 'Falta informar o produto';
-    if (draft.type == EntryType.expense && draft.place == null) {
-      e[EntryField.place] = 'Falta informar o lugar';
-    }
+    if (selectedCategory == null) e[EntryField.category] = 'Escolha uma categoria';
     final date = draft.date;
     if (date == null) {
-      e[EntryField.date] = 'Falta informar a data';
+      e[EntryField.date] = 'Falta a data';
     } else if (!draft.recurrence.isRecurring &&
         date.isAfter(Dates.today().add(const Duration(days: 1)))) {
       e[EntryField.date] = 'Só é possível lançar até amanhã';
-    }
-    if (selectedCategory == null) e[EntryField.category] = 'Escolha uma categoria';
-    if (showCustomCategory && draft.customCategory == null) {
-      e[EntryField.customCategory] = 'Diga qual é a categoria';
-    }
-    if (draft.recurrence == RecurrenceKind.installment &&
-        (draft.installments == null || draft.installments! < 2)) {
-      e[EntryField.installments] = 'Informe as parcelas';
-    }
-    if (draft.recurrence.isRecurring && draft.billingDay == null) {
-      e[EntryField.billingDay] = 'Informe o dia da cobrança';
     }
     return e;
   }
@@ -155,13 +129,26 @@ class EntryFormController extends ChangeNotifier {
         : 'Data no futuro: confira se está certa';
   }
 
+  /// Dia do mês em que a recorrência é lançada.
+  int get billingDay => draft.billingDay ?? (draft.date ?? Dates.today()).day;
+
+  int get installments => draft.installments ?? 2;
+
   /// (valor da parcela, valor da 1ª parcela) para mostrar "3x de R$ 150,00".
   (int, int)? get installmentPreview {
     if (draft.recurrence != RecurrenceKind.installment) return null;
     final total = draft.amountCents;
-    final n = draft.installments;
-    if (total == null || n == null || n < 2) return null;
-    return Money.splitInstallments(total, n);
+    if (total == null || total <= 0) return null;
+    return Money.splitInstallments(total, installments);
+  }
+
+  /// Descrição salva: a que a IA entendeu ou, sem ela, o nome da categoria.
+  String get descriptionToSave {
+    final d = draft.description?.trim();
+    if (d != null && d.isNotEmpty) return d;
+    final custom = (selectedCategory?.isOther ?? false) ? draft.customCategory?.trim() : null;
+    if (custom != null && custom.isNotEmpty) return custom;
+    return selectedCategory?.name ?? 'Lançamento';
   }
 
   // ---------- salvar ----------
@@ -171,13 +158,8 @@ class EntryFormController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      var category = selectedCategory!;
-      var custom = showCustomCategory ? draft.customCategory : null;
-      if (showCustomCategory && saveAsNewCategory && custom != null) {
-        category = await _categoriesRepo.createCustom(custom, draft.type);
-        custom = null;
-      }
-
+      final category = selectedCategory!;
+      final custom = category.isOther ? draft.customCategory : null;
       if (isEditing) {
         final current = await _entryRepo.byId(draft.editingEntryId!);
         await _entryRepo.update(_buildEntry(category.id!, custom, existing: current));
@@ -200,7 +182,7 @@ class EntryFormController extends ChangeNotifier {
     id: draft.editingEntryId,
     type: draft.type,
     amountCents: draft.amountCents!,
-    description: draft.description!,
+    description: descriptionToSave,
     place: draft.place,
     date: draft.date!,
     categoryId: categoryId,
@@ -220,14 +202,13 @@ class EntryFormController extends ChangeNotifier {
     var amount = draft.amountCents!;
     int? first;
     if (isInstallment) {
-      final (each, firstAmount) = Money.splitInstallments(amount, draft.installments!);
+      final (each, firstAmount) = Money.splitInstallments(amount, installments);
       amount = each;
       first = firstAmount == each ? null : firstAmount;
     }
-    final start = draft.date!;
     final recurrence = Recurrence(
       kind: draft.recurrence,
-      description: draft.description!,
+      description: descriptionToSave,
       place: draft.place,
       amountCents: amount,
       firstAmountCents: first,
@@ -235,9 +216,9 @@ class EntryFormController extends ChangeNotifier {
       customCategory: custom,
       channel: draft.channel,
       paymentMethod: draft.paymentMethod,
-      billingDay: draft.billingDay ?? start.day,
-      startDate: start,
-      totalInstallments: isInstallment ? draft.installments : null,
+      billingDay: billingDay,
+      startDate: draft.date!,
+      totalInstallments: isInstallment ? installments : null,
     );
     await _recurrenceRepo.insert(recurrence);
     // Lança já o mês atual (e meses passados, se a data inicial for antiga).

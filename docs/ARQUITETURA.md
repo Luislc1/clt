@@ -60,7 +60,7 @@ lib/
 └── views/
     ├── home/home_view.dart
     ├── voice/voice_sheet.dart
-    ├── entry/entry_form_view.dart          # EntryFormView.open(...) usado por todas as telas
+    ├── entry/confirm_entry_sheet.dart      # card valor/categoria/data: voz, "+" e edição
     ├── history/history_view.dart
     ├── summary/category_summary_view.dart
     ├── recurrences/recurrences_view.dart
@@ -77,7 +77,9 @@ test/
 ├── money_test.dart
 ├── dates_test.dart
 ├── recurrence_engine_test.dart
-└── gemini_service_test.dart
+├── gemini_service_test.dart
+├── entry_form_controller_test.dart
+└── confirm_entry_sheet_test.dart
 tool/
 └── make_brand.py                 # regera ícones e SVGs da marca
 ```
@@ -97,13 +99,17 @@ tool/
          ├─> CategoryRepository.all()
          └─> GeminiService.parseExpense(transcript, today, categories)
                └─> EntryDraft (validado)
-[View] VoiceSheet fecha com o rascunho → EntryFormView.open(draft)
-   └─> EntryFormController(draft)
+[View] VoiceSheet vira o card ConfirmEntrySheet(draft), na mesma folha
+   └─> EntryFormController(draft)   # só valor, categoria e data são editáveis
          └─> confirm()
                ├─ sem recorrência → EntryRepository.insert()
                └─ com recorrência → RecurrenceRepository.insert()
                                     └─> RecurrenceRepository.materializeDue(hoje)
 ```
+
+O card não abre outra tela: a folha de gravação troca de conteúdo (`AnimatedSize` + `AnimatedSwitcher`). "Gravar de novo" chama `VoiceController.start()` na mesma folha. O "+" e o toque num lançamento abrem o mesmo card com `ConfirmEntrySheet.show(context, draft)`.
+
+Sem produto, `EntryFormController.descriptionToSave` usa o nome sugerido em "Outro" ou o nome da categoria (a coluna `description` continua `NOT NULL`).
 
 Cada gravação tem um número de sessão no `VoiceController`. Se o usuário cancelar enquanto o microfone prepara ou a IA responde, a resposta atrasada é ignorada.
 
@@ -284,4 +290,6 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
 - `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
 - `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
+- `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
+- `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
 - Rodar: `flutter test`.

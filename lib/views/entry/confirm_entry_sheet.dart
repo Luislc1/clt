@@ -1,0 +1,552 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../controllers/entry_form_controller.dart';
+import '../../controllers/home_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text.dart';
+import '../../core/utils/dates.dart';
+import '../../core/utils/money.dart';
+import '../../models/category.dart';
+import '../../models/entry_draft.dart';
+import '../../models/enums.dart';
+import '../widgets/category_icon.dart';
+
+/// Card que sobe de baixo: valor, categoria e data, e mais nada (RF-03, RF-07, RF-09).
+/// Tocar num item corrige ali mesmo. Usado na voz (dentro da folha de gravação),
+/// no "+" e ao tocar num lançamento.
+class ConfirmEntrySheet extends StatelessWidget {
+  const ConfirmEntrySheet({
+    super.key,
+    required this.draft,
+    required this.onSaved,
+    required this.onClose,
+    this.onRecordAgain,
+  });
+
+  final EntryDraft draft;
+  final VoidCallback onSaved;
+  final VoidCallback onClose;
+
+  /// Só na voz: "Gravar de novo" no lugar de "Cancelar".
+  final VoidCallback? onRecordAgain;
+
+  /// Abre o card numa folha. Ao salvar, recarrega a tela inicial e mostra o aviso.
+  static Future<bool> show(BuildContext context, EntryDraft draft) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => ConfirmEntrySheet(
+        draft: draft,
+        onSaved: () => Navigator.of(sheet).pop(true),
+        onClose: () => Navigator.of(sheet).pop(false),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      notifySaved(context, editing: draft.editingEntryId != null);
+    }
+    return saved == true;
+  }
+
+  /// Saldo atualizado na tela inicial e o aviso "Lançado".
+  static void notifySaved(BuildContext context, {required bool editing}) {
+    context.read<HomeController>().load();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(editing ? 'Lançamento atualizado' : 'Lançado')));
+  }
+
+  @override
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+    create: (c) => EntryFormController(
+      draft: draft,
+      categories: c.read(),
+      entries: c.read(),
+      recurrences: c.read(),
+    )..init(),
+    child: _Card(onSaved: onSaved, onClose: onClose, onRecordAgain: onRecordAgain),
+  );
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.onSaved, required this.onClose, this.onRecordAgain});
+
+  final VoidCallback onSaved;
+  final VoidCallback onClose;
+  final VoidCallback? onRecordAgain;
+
+  Future<void> _confirm(BuildContext context, EntryFormController c) async {
+    FocusScope.of(context).unfocus();
+    if (await c.confirm()) onSaved();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<EntryFormController>();
+    final d = c.draft;
+    final title = c.isEditing
+        ? 'Editar lançamento'
+        : (c.fromVoice ? 'Os dados estão certos?' : 'Novo lançamento');
+
+    return Padding(
+      // Sobe junto com o teclado ao digitar o valor.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(title, style: AppText.h3)),
+                  IconButton(
+                    tooltip: 'Fechar',
+                    onPressed: c.saving ? null : onClose,
+                    icon: const Icon(Icons.close_rounded),
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ),
+              if (d.transcript != null && !c.isEditing)
+                Padding(
+                  padding: const EdgeInsets.only(right: 40),
+                  child: Text(
+                    '“${d.transcript}”',
+                    style: AppText.bodyS.copyWith(color: AppColors.textMuted),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const SizedBox(height: 16),
+              if (c.loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
+                if (c.isManual) ...[
+                  SegmentedButton<EntryType>(
+                    segments: const [
+                      ButtonSegment(value: EntryType.expense, label: Text('Despesa')),
+                      ButtonSegment(value: EntryType.income, label: Text('Receita')),
+                    ],
+                    selected: {d.type},
+                    onSelectionChanged: (s) => c.setType(s.first),
+                    showSelectedIcon: false,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                // Material (e não DecoratedBox) para o toque nas linhas aparecer.
+                Material(
+                  color: AppColors.surfaceRaised,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      _AmountRow(controller: c),
+                      const _Line(),
+                      _CategoryRow(controller: c, key: ValueKey('cat-${d.type}')),
+                      const _Line(),
+                      _DateRow(controller: c),
+                    ],
+                  ),
+                ),
+                if (d.recurrence.isRecurring) _RecurrenceNote(controller: c),
+                if (c.fromVoice)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      'Algo errado? Toque no item para corrigir.',
+                      style: AppText.bodyS.copyWith(color: AppColors.textMuted, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                if (c.errorMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      c.errorMessage!,
+                      style: AppText.bodyS.copyWith(color: AppColors.expense),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: c.saving ? null : (onRecordAgain ?? onClose),
+                      child: Text(onRecordAgain != null ? 'Gravar de novo' : 'Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: c.canConfirm ? () => _confirm(context, c) : null,
+                      child: c.saving
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.background,
+                              ),
+                            )
+                          : Text(c.isEditing ? 'Salvar' : (c.fromVoice ? 'Sim, lançar' : 'Lançar')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line();
+
+  @override
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    indent: 16,
+    endIndent: 16,
+    color: AppColors.glassBorder,
+  );
+}
+
+/// Linha do card: rótulo à esquerda, valor à direita, mensagem embaixo.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.label,
+    required this.child,
+    this.onTap,
+    this.trailingIcon,
+    this.error,
+    this.note,
+  });
+
+  final String label;
+  final Widget child;
+  final VoidCallback? onTap;
+  final IconData? trailingIcon;
+  final String? error;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                SizedBox(width: 84, child: Text(label, style: AppText.bodyS)),
+                Expanded(
+                  child: Align(alignment: Alignment.centerRight, child: child),
+                ),
+                if (trailingIcon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(trailingIcon, size: 18, color: AppColors.textMuted),
+                ],
+              ],
+            ),
+            if (error != null || note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  error ?? note!,
+                  textAlign: TextAlign.right,
+                  style: AppText.bodyS.copyWith(
+                    fontSize: 12,
+                    color: error != null ? AppColors.expense : AppColors.gold,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Texto em ouro para campo vazio: "Toque para informar".
+class _Missing extends StatelessWidget {
+  const _Missing(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppText.bodyM.copyWith(color: AppColors.gold, fontWeight: FontWeight.w600),
+  );
+}
+
+class _AmountRow extends StatefulWidget {
+  const _AmountRow({required this.controller});
+  final EntryFormController controller;
+
+  @override
+  State<_AmountRow> createState() => _AmountRowState();
+}
+
+class _AmountRowState extends State<_AmountRow> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  late bool _editing;
+
+  @override
+  void initState() {
+    super.initState();
+    // Sem valor (manual, ou a IA não entendeu): já abre digitando.
+    _editing = widget.controller.draft.amountCents == null;
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _editing && widget.controller.draft.amountCents != null) {
+        setState(() => _editing = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _startEditing() {
+    final cents = widget.controller.draft.amountCents;
+    _text.text = cents == null ? '' : Money.formatPlain(cents);
+    _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    setState(() => _editing = true);
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final d = c.draft;
+    final isExpense = d.type == EntryType.expense;
+    final color = isExpense ? AppColors.expense : AppColors.income;
+    final style = AppText.moneyM.copyWith(fontSize: 22, color: color);
+    final label = d.recurrence == RecurrenceKind.installment ? 'Valor total' : 'Valor';
+
+    if (_editing) {
+      return _Row(
+        label: label,
+        error: c.errors[EntryField.amount] != null && _text.text.isNotEmpty
+            ? 'Valor inválido'
+            : null,
+        // "R$" colado no número: o campo tem a largura do que foi digitado.
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(r'R$ ', style: style),
+            Flexible(
+              child: IntrinsicWidth(
+                child: TextField(
+                  controller: _text,
+                  focusNode: _focus,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.done,
+                  style: style,
+                  cursorColor: AppColors.gold,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: '0,00',
+                    hintStyle: style.copyWith(color: AppColors.textMuted),
+                  ),
+                  onChanged: c.setAmountText,
+                  onSubmitted: (_) => _focus.unfocus(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final cents = d.amountCents;
+    return _Row(
+      label: label,
+      onTap: _startEditing,
+      trailingIcon: Icons.edit_rounded,
+      error: c.errors[EntryField.amount],
+      child: cents == null
+          ? const _Missing('Toque para informar')
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${isExpense ? '−' : '+'}${Money.format(cents)}', style: style),
+            ),
+    );
+  }
+}
+
+class _CategoryRow extends StatefulWidget {
+  const _CategoryRow({super.key, required this.controller});
+  final EntryFormController controller;
+
+  @override
+  State<_CategoryRow> createState() => _CategoryRowState();
+}
+
+class _CategoryRowState extends State<_CategoryRow> {
+  // Sem categoria (manual ou troca de tipo): já abre a lista.
+  late bool _open = widget.controller.selectedCategory == null;
+
+  void _select(EntryCategory cat) {
+    widget.controller.selectCategory(cat.slug);
+    setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final selected = c.selectedCategory;
+    return Column(
+      children: [
+        _Row(
+          label: 'Categoria',
+          onTap: () => setState(() => _open = !_open),
+          trailingIcon: _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+          child: selected == null
+              ? const _Missing('Escolher')
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(categoryIconData(selected.icon), size: 18, color: AppColors.gold),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        c.categoryLabel!,
+                        style: AppText.bodyM.copyWith(fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final cat in c.categories)
+                          ChoiceChip(
+                            avatar: Icon(
+                              categoryIconData(cat.icon),
+                              size: 16,
+                              color: selected?.slug == cat.slug
+                                  ? AppColors.background
+                                  : AppColors.gold,
+                            ),
+                            label: Text(cat.name),
+                            selected: selected?.slug == cat.slug,
+                            onSelected: (_) => _select(cat),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DateRow extends StatelessWidget {
+  const _DateRow({required this.controller});
+  final EntryFormController controller;
+
+  Future<void> _pick(BuildContext context) async {
+    final today = Dates.today();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: controller.draft.date ?? today,
+      firstDate: DateTime(today.year - 5),
+      lastDate: DateTime(today.year + 2),
+      helpText: 'Data do lançamento',
+      cancelText: 'Cancelar',
+      confirmText: 'OK',
+    );
+    if (picked != null) controller.setDate(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final date = controller.draft.date;
+    return _Row(
+      label: 'Data',
+      onTap: () => _pick(context),
+      trailingIcon: Icons.calendar_today_rounded,
+      error: controller.errors[EntryField.date],
+      note: controller.dateWarning,
+      child: date == null
+          ? const _Missing('Escolher')
+          : Text(Dates.shortDay(date), style: AppText.bodyM.copyWith(fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// Uma linha avisando que vira lançamento mensal (a IA entendeu assinatura, conta ou parcela).
+class _RecurrenceNote extends StatelessWidget {
+  const _RecurrenceNote({required this.controller});
+  final EntryFormController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final preview = c.installmentPreview;
+    final text = switch (c.draft.recurrence) {
+      RecurrenceKind.installment =>
+        preview == null
+            ? 'Parcelado em ${c.installments}x, uma parcela por mês.'
+            : 'Parcelado: ${c.installments}x de ${Money.format(preview.$1)}'
+                  '${preview.$2 != preview.$1 ? ' (1ª de ${Money.format(preview.$2)})' : ''}'
+                  ', uma por mês.',
+      RecurrenceKind.subscription =>
+        'Assinatura: lançada todo dia ${c.billingDay}, até você cancelar em Fixos do mês.',
+      RecurrenceKind.fixedBill =>
+        'Conta fixa: lançada todo dia ${c.billingDay}, até você cancelar em Fixos do mês.',
+      RecurrenceKind.none => '',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.event_repeat_rounded, size: 18, color: AppColors.gold),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: AppText.bodyS)),
+        ],
+      ),
+    );
+  }
+}

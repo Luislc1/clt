@@ -8,7 +8,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
 import '../../models/entry_draft.dart';
-import '../entry/entry_form_view.dart';
+import '../entry/confirm_entry_sheet.dart';
 import '../widgets/category_icon.dart';
 import '../widgets/clt_logo.dart';
 import '../widgets/entry_tile.dart';
@@ -39,8 +39,7 @@ class _History extends StatelessWidget {
 
   Future<void> _edit(BuildContext context, EntryDraft draft) async {
     final history = context.read<HistoryController>();
-    final saved = await EntryFormView.open(context, draft);
-    if (saved == true) await history.load();
+    if (await ConfirmEntrySheet.show(context, draft)) await history.load();
   }
 
   Future<void> _delete(BuildContext context, int id) async {
