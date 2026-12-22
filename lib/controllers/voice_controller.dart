@@ -6,7 +6,7 @@ import '../data/repositories/recurrence_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../models/entry_draft.dart';
 import '../services/connectivity_service.dart';
-import '../services/gemini_service.dart';
+import '../services/ai_service.dart';
 import '../services/speech_service.dart';
 
 enum VoiceState { idle, listening, processing, ready, error }
@@ -18,7 +18,7 @@ enum VoicePrecheck { ok, noKey, offline }
 class VoiceController extends ChangeNotifier {
   VoiceController(
     this._speech,
-    this._gemini,
+    this._ai,
     this._settings,
     this._categories,
     this._connectivity,
@@ -26,7 +26,7 @@ class VoiceController extends ChangeNotifier {
   );
 
   final SpeechService _speech;
-  final GeminiService _gemini;
+  final AiService _ai;
   final SettingsRepository _settings;
   final CategoryRepository _categories;
   final ConnectivityService _connectivity;
@@ -36,7 +36,7 @@ class VoiceController extends ChangeNotifier {
   String transcript = '';
   String? errorMessage;
 
-  /// Detalhe técnico do erro da IA (código HTTP e mensagem do Google), para diagnóstico.
+  /// Detalhe técnico do erro da IA (código HTTP e mensagem do provedor), para diagnóstico.
   String? errorDetail;
   EntryDraft? draft;
 
@@ -56,13 +56,12 @@ class VoiceController extends ChangeNotifier {
   // Soltou o botão antes de a gravação começar (durante a checagem ou o preparo).
   bool _releasedEarly = false;
 
-  static const _noKeyMessage = 'Configure sua chave do Google AI Studio para lançar por voz.';
+  static const _noKeyMessage = 'Configure a chave da IA em Ajustes para lançar por voz.';
 
   /// Sem chave → configurar; sem internet → lançar manualmente (RF-01, RF-11).
   Future<VoicePrecheck> precheck() async {
     _releasedEarly = false;
-    final key = await _settings.readApiKey();
-    if (key == null || key.isEmpty) return VoicePrecheck.noKey;
+    if (await _settings.aiConfig() == null) return VoicePrecheck.noKey;
     if (!await _connectivity.isOnline()) return VoicePrecheck.offline;
     return VoicePrecheck.ok;
   }
@@ -80,9 +79,9 @@ class VoiceController extends ChangeNotifier {
     _releasedEarly = false;
     notifyListeners();
 
-    final key = await _settings.readApiKey();
+    final config = await _settings.aiConfig();
     if (session != _session) return;
-    if (key == null || key.isEmpty) {
+    if (config == null) {
       needsApiKey = true;
       _setError(_noKeyMessage);
       return;
@@ -158,15 +157,14 @@ class VoiceController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final key = await _settings.readApiKey();
-      if (key == null || key.isEmpty) {
+      final config = await _settings.aiConfig();
+      if (config == null) {
         needsApiKey = true;
         _setError(_noKeyMessage);
         return;
       }
-      final result = await _gemini.parseExpense(
-        apiKey: key,
-        model: await _settings.model(),
+      final result = await _ai.parseExpense(
+        config,
         transcript: text,
         today: Dates.today(),
         categories: await _categories.all(),
@@ -179,7 +177,7 @@ class VoiceController extends ChangeNotifier {
       draft = result;
       state = VoiceState.ready;
       notifyListeners();
-    } on GeminiException catch (e) {
+    } on AiException catch (e) {
       if (session != _session) return;
       needsApiKey = e.needsNewKey;
       _setError(e.userMessage, detail: e.detail);

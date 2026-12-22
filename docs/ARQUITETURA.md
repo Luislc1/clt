@@ -38,6 +38,7 @@ lib/
 │   ├── recurrence.dart           # assinatura / conta fixa / parcelado
 │   ├── entry_draft.dart          # rascunho vindo da IA ou do manual (lançamento, cancelar fixo, reserva)
 │   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement
+│   ├── ai_config.dart            # AiProvider, PromptTemplates, AiConfig (sem a chave no toString)
 │   └── summary.dart              # MonthSummary, CategoryTotal
 ├── data/
 │   ├── database/
@@ -48,11 +49,18 @@ lib/
 │       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
 │       ├── salary_repository.dart      # salário por mês (AAAA-MM)
 │       ├── reserve_repository.dart     # reserva: total, movimentos, corrigir total
-│       └── settings_repository.dart    # chave (secure storage) + preferências (SQLite)
+│       └── settings_repository.dart    # chaves por provedor (secure storage) + preferências e prompt (SQLite)
 ├── services/
 │   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
-│   ├── gemini_service.dart       # REST generateContent com saída JSON
-│   ├── expense_prompt.dart       # instrução de sistema + schemas (JSON Schema e OpenAPI)
+│   ├── ai/
+│   │   ├── ai_exception.dart     # AiException (mensagem em pt-BR + detalhe sem a chave)
+│   │   ├── ai_http.dart          # base: timeout, repetição, erros HTTP em português
+│   │   └── expense_parser.dart   # JSON da IA → EntryDraft validado (RN-10)
+│   ├── ai_service.dart           # porta única: chama o provedor escolhido
+│   ├── gemini_service.dart       # Gemini: generateContent com saída JSON
+│   ├── openai_service.dart       # OpenAI ou compatível: chat/completions
+│   ├── anthropic_service.dart    # Claude: Messages API com saída estruturada
+│   ├── expense_prompt.dart       # textos padrão com {marcadores} + schemas (JSON Schema e OpenAPI)
 │   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
 │   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
 ├── controllers/
@@ -73,7 +81,8 @@ lib/
     ├── recurrences/recurrences_view.dart   # Custos fixos
     ├── investments/investments_view.dart   # reserva de emergência
     ├── settings/settings_view.dart
-    ├── settings/api_key_view.dart
+    ├── settings/api_key_view.dart          # Configurar IA: provedor + chave
+    ├── settings/prompt_settings_view.dart  # instruções, entrada e formato editáveis
     └── widgets/
         ├── glass_card.dart
         ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
@@ -86,6 +95,8 @@ test/
 ├── dates_test.dart
 ├── recurrence_engine_test.dart
 ├── gemini_service_test.dart
+├── ai_providers_test.dart
+├── settings_controller_test.dart
 ├── entry_form_controller_test.dart
 ├── confirm_entry_sheet_test.dart
 ├── home_controller_test.dart
@@ -108,11 +119,12 @@ tool/
                └─> SpeechService.init() + listen()  → transcrição parcial (notifyListeners)
 [View] soltar / "Parar e enviar" / silêncio de 5 s
    └─> VoiceController.stopAndParse()
-         ├─> SettingsRepository.readApiKey() / model()
+         ├─> SettingsRepository.aiConfig()      # provedor, chave, modelo, endereço, prompt
          ├─> CategoryRepository.all()
          ├─> RecurrenceRepository.active()     # nomes dos custos fixos, para cancelar por voz
-         └─> GeminiService.parseExpense(transcript, today, categories, fixedCosts)
-               └─> EntryDraft (validado; action = entry | cancelFixed)
+         └─> AiService.parseExpense(config, transcript, today, categories, fixedCosts)
+               ├─ Gemini | OpenAI (ou compatível) | Claude
+               └─> EntryDraft (validado; action = entry | cancelFixed | reserve)
 [View] VoiceSheet vira o card ConfirmEntrySheet(draft), na mesma folha
    └─> EntryFormController(draft)   # só valor, categoria e data são editáveis
          └─> confirm()
@@ -214,7 +226,8 @@ CREATE INDEX idx_reserve_date ON reserve_movements(date);
 
 - Arquivo do banco: `clt.db`.
 - `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
-- A chave da API **não** fica em `settings`. Fica no `flutter_secure_storage`.
+- As chaves da API **não** ficam em `settings`. Ficam no `flutter_secure_storage`: `gemini_api_key`, `openai_api_key`, `anthropic_api_key`.
+- Chaves de `settings` da IA: `ai_provider`, `gemini_model`, `openai_model`, `anthropic_model`, `openai_base_url`, `prompt_system`, `prompt_input`, `prompt_output`. Sem linha = padrão.
 - `PRAGMA foreign_keys = ON` no `onConfigure`.
 - Mudança de schema: subir `_version` e escrever o passo em `_onUpgrade`, sem apagar dados (RNF-08).
 
@@ -247,7 +260,13 @@ Editar valor e dia regrava `start_date` como o dia 1 do `firstChargeMonth`, para
 
 Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao primeiro plano (`AppLifecycleState.resumed`), logo depois de criar uma recorrência e depois de editar uma.
 
-## 6. Contrato com o Gemini
+## 6. Contrato com a IA
+
+Três provedores, escolhidos em Ajustes (RF-14). Todos recebem o mesmo prompt (`ExpensePrompt`, com os textos do usuário se houver) e devolvem os mesmos campos; `ExpenseParser.toDraft` valida (RN-10). Erros viram `AiException` com as mesmas mensagens (tabela abaixo).
+
+**Prompt.** `ExpensePrompt.defaultSystemTemplate` usa `{hoje}`, `{dia_semana}`, `{categorias}`, `{custos_fixos}`; a entrada padrão é `{frase}`; o formato (`defaultOutputTemplate`) usa `{campos}` e `{slugs}`. Marcador desconhecido fica como está. Com **formato personalizado**, nenhum provedor recebe schema: o formato vai na instrução e a resposta é validada no app.
+
+### 6.1 Gemini
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent`
 - Header: `x-goog-api-key: <chave do usuário>` (nunca na URL).
@@ -261,6 +280,26 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 - Partes de raciocínio (`"thought": true`) são ignoradas; o JSON é extraído mesmo com cercas de markdown.
 - HTTP 500/502/503/504: repete uma vez depois de 0,8 s.
 - Timeout: 20 s por chamada.
+
+### 6.2 OpenAI ou compatível
+
+- Endpoint: `POST {endereço}/chat/completions`, endereço padrão `https://api.openai.com/v1` (editável: OpenRouter, Groq, DeepSeek, Ollama…).
+- Header: `Authorization: Bearer <chave>`.
+- Modelo padrão: `gpt-6-luna` (US$ 0,10 / 0,50 por milhão de tokens).
+- Corpo: `messages` = sistema (instruções + formato) e usuário (entrada); `response_format: {type: "json_object"}`. Sem `temperature` e sem `max_tokens` (vários modelos recusam).
+- HTTP 400 citando `response_format`: repete sem ele e lembra para aquele endereço.
+- `message.refusal` → "A IA recusou esse pedido…". HTTP 429 com `insufficient_quota` conta como créditos esgotados.
+- Teste da chave: `GET {endereço}/models`.
+
+### 6.3 Claude (Anthropic)
+
+- Endpoint: `POST https://api.anthropic.com/v1/messages`; headers `x-api-key`, `anthropic-version: 2026-10-21`.
+- Modelo padrão: `claude-opus-5-5`. Para gastar menos, `claude-haiku-5-5` em Ajustes.
+- Corpo: `max_tokens: 8192`, `system`, uma mensagem do usuário, `output_config: {effort: "low", format: {type: "json_schema", schema}}` (schema com todos os campos obrigatórios e `additionalProperties: false`). Sem `temperature`, sem `thinking` (o modelo decide) e sem prefill.
+- Recusa pelo filtro de segurança: `stop_reason: "refusal"` vira mensagem em português. Nos modelos que aceitam (`claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-fable-5-2`, `claude-fable-5-1`), vai `fallbacks: "default"` com o header `anthropic-beta: server-side-fallback-2026-07-01`, para o servidor tentar outro modelo antes de recusar. Trocar o modelo por um fora dessa lista desliga o fallback.
+- HTTP 400 (que não seja chave ou crédito): tenta sem schema (formato na instrução) e, por fim, sem `output_config`. O que funcionar fica lembrado por modelo (`AnthropicMode`).
+- 529 (sobrecarregada) repete uma vez, como os 5xx. Timeout: 30 s. "credit balance" num 400 conta como créditos esgotados.
+- Teste da chave: `GET /v1/models?limit=1` e uma mensagem mínima com o modelo configurado.
 
 ### Campos da resposta
 
@@ -283,23 +322,23 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 | `dia_cobranca` | integer, nulo | 1–31 |
 | `confianca` | number | 0 a 1 |
 
-O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN-10) está em `GeminiService._toDraft`: categoria desconhecida vira `outro`, valor inválido fica vazio, data inválida vira hoje, receita nunca é recorrente e parcelas ficam entre 2 e 48.
+O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN-10) está em `ExpenseParser.toDraft`: categoria desconhecida vira `outro`, valor inválido fica vazio, data inválida vira hoje, receita nunca é recorrente e parcelas ficam entre 2 e 48.
 
 ### Tratamento de erros
 
 | HTTP / caso | Mensagem ao usuário |
 |---|---|
-| 400 com "API key" / 401 / 403 | "Chave da API inválida ou sem permissão. Confira em Ajustes." |
-| 402 | "Os créditos da sua conta da API acabaram. Adicione créditos no AI Studio ou use uma chave de um projeto sem cobrança (plano gratuito)." + botão "Trocar chave da API" |
-| 400 nos três formatos | "A IA recusou o pedido. Tente de novo ou lance manualmente." |
+| 400 com "API key" (Gemini) / 401 / 403 | "Chave da API inválida ou sem permissão. Confira em Ajustes." |
+| 402 / 429 `insufficient_quota` / 400 "credit balance" | "Os créditos da sua conta da API acabaram. Adicione créditos {no AI Studio / na OpenAI / no Claude Console}…" + botão "Trocar chave da API" |
+| 400 em todos os formatos / recusa | "A IA recusou o pedido. Tente de novo ou lance manualmente." |
 | 404 | "Modelo indisponível. Troque o modelo em Ajustes." |
 | 429 | "Limite de uso da API atingido. Tente mais tarde ou lance manualmente." |
-| 5xx (depois de repetir) | "A IA está instável agora. Tente de novo em instantes ou lance manualmente." |
+| 5xx / 529 (depois de repetir) | "A IA está instável agora. Tente de novo em instantes ou lance manualmente." |
 | Sem rede / falha de conexão | "Sem conexão com a internet…" / "Não foi possível falar com a IA…" |
 | Timeout | "A IA demorou para responder. Tente de novo ou lance manualmente." |
 | JSON inválido / sem candidatos | "Não entendi esse gasto…" / "A IA não respondeu a esse pedido…" |
 
-Todo erro leva um **detalhe técnico** (`GeminiException.detail`, ex.: `HTTP 400 INVALID_ARGUMENT: …`), mostrado em letra pequena na folha de gravação e no teste da chave para diagnóstico. A chave é substituída por `•••` se aparecer em qualquer texto de erro.
+Todo erro leva um **detalhe técnico** (`AiException.detail`, ex.: `HTTP 400 INVALID_ARGUMENT: …`, `HTTP 429 insufficient_quota: …`), mostrado em letra pequena na folha de gravação e no teste da chave para diagnóstico. A chave é substituída por `•••` se aparecer em qualquer texto de erro.
 
 ## 7. Voz e permissões
 
@@ -316,13 +355,13 @@ Todo erro leva um **detalhe técnico** (`GeminiException.detail`, ex.: `HTTP 400
 | `sqflite`, `path` | Banco local |
 | `speech_to_text` | Transcrição de voz no aparelho (pt-BR) e pedido de permissão |
 | `permission_handler` | Abrir os ajustes do app |
-| `flutter_secure_storage` | Chave da API |
-| `http` | Chamada REST ao Gemini (e `MockClient` nos testes) |
+| `flutter_secure_storage` | Chaves da API (uma por provedor) |
+| `http` | Chamadas REST à IA (e `MockClient` nos testes) |
 | `provider` | Injeção de dependência e `ChangeNotifier` |
 | `intl` | BRL e datas em pt-BR |
 | `flutter_launcher_icons` (dev) | Gerar ícones a partir de `assets/brand/` |
 
-Por que REST e não um SDK: a chave é do próprio usuário, sem projeto Firebase. A API REST com `x-goog-api-key` é estável e não depende de SDK descontinuado.
+Por que REST e não SDKs: a chave é do próprio usuário, sem backend nem Firebase, e não há SDK oficial em Dart para OpenAI e Anthropic. As três APIs REST são estáveis e cabem num cliente `http` só.
 
 Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compileSdk` 37 (`permission_handler_android`); iOS 15.0.
 
@@ -332,6 +371,8 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
 - `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
 - `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
+- `test/ai_providers_test.dart`: OpenAI (Bearer, endereço compatível, sem modo JSON, `insufficient_quota`), Claude (headers, saída estruturada, fallback só nos modelos que aceitam, 400 → sem schema, recusa, 529, crédito e chave inválida sem vazar a chave) e prompt personalizado (marcadores, Gemini sem schema com formato próprio).
+- `test/settings_controller_test.dart`: uma chave por provedor, chave recusada não é salva, endereço compatível, modelo por provedor, prompt igual ao padrão continua padrão.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
 - `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos.

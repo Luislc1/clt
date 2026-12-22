@@ -4,6 +4,8 @@ import 'package:clt/models/category.dart';
 import 'package:clt/models/entry_draft.dart';
 import 'package:clt/models/enums.dart';
 import 'package:clt/models/reserve_movement.dart';
+import 'package:clt/services/ai/ai_exception.dart';
+import 'package:clt/services/ai/expense_parser.dart';
 import 'package:clt/services/gemini_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -83,7 +85,7 @@ Future<Object> _parse(GeminiService s, {String text = 'teste'}) async {
       today: DateTime(2026, 12, 21),
       categories: _categories,
     );
-  } on GeminiException catch (e) {
+  } on AiException catch (e) {
     return e;
   }
 }
@@ -218,14 +220,14 @@ void main() {
   });
 
   group('erros viram mensagens em português sem a chave', () {
-    Future<GeminiException> errorFor(int status, [String body = '{}']) async {
+    Future<AiException> errorFor(int status, [String body = '{}']) async {
       final service = GeminiService(
         client: MockClient((_) async => http.Response(body, status)),
         retryDelay: Duration.zero,
       );
       final result = await _parse(service);
-      expect(result, isA<GeminiException>());
-      final e = result as GeminiException;
+      expect(result, isA<AiException>());
+      final e = result as AiException;
       expect(e.userMessage, isNot(contains(_key)));
       expect(e.toString(), isNot(contains(_key)));
       return e;
@@ -285,7 +287,7 @@ void main() {
         ),
       ),
     );
-    final e = await _parse(service) as GeminiException;
+    final e = await _parse(service) as AiException;
     expect(e.userMessage, contains('Não entendi esse gasto'));
   });
 
@@ -413,9 +415,9 @@ void main() {
   });
 
   test('extractJsonObject', () {
-    expect(GeminiService.extractJsonObject('```json\n{"a": 1}\n```'), {'a': 1});
-    expect(GeminiService.extractJsonObject('sem json'), isNull);
-    expect(GeminiService.extractJsonObject('{quebrado'), isNull);
+    expect(ExpenseParser.extractJsonObject('```json\n{"a": 1}\n```'), {'a': 1});
+    expect(ExpenseParser.extractJsonObject('sem json'), isNull);
+    expect(ExpenseParser.extractJsonObject('{quebrado'), isNull);
   });
 
   group('créditos esgotados (HTTP 402)', () {
@@ -431,7 +433,7 @@ void main() {
           return http.Response(depleted, 402);
         }),
       );
-      final e = await _parse(service) as GeminiException;
+      final e = await _parse(service) as AiException;
       expect(calls, 1);
       expect(e.isBillingError, isTrue);
       expect(e.needsNewKey, isTrue);
@@ -449,7 +451,7 @@ void main() {
       );
       expect(
         () => service.testKey(_key, model: 'gemini-3.5-flash-lite'),
-        throwsA(isA<GeminiException>().having((e) => e.isBillingError, 'isBillingError', true)),
+        throwsA(isA<AiException>().having((e) => e.isBillingError, 'isBillingError', true)),
       );
     });
 

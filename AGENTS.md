@@ -4,7 +4,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 
 ## Leia antes de codar
 1. @docs/PRD.md — o que o app faz, regras de negócio (RN) e critérios de aceite.
-2. @docs/ARQUITETURA.md — MVC, pastas, schema SQLite, motor de recorrência e contrato com o Gemini.
+2. @docs/ARQUITETURA.md — MVC, pastas, schema SQLite, motor de recorrência e contrato com a IA (Gemini, OpenAI, Claude).
 3. @docs/midia-kit/GUIA_DE_MARCA.md — visual (tema claro e escuro, ouro da moeda, microfone vermelho).
 4. @docs/SETUP.md — requisitos, permissões, ícones e instalação.
 
@@ -12,7 +12,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - **Flutter + MVC**: `models/` + `data/` + `services/` (Model), `controllers/` (ChangeNotifier), `views/` (widgets). DI com `provider` em `lib/app.dart`.
 - **UI com `package:material_ui/material_ui.dart`** (o `package:flutter/material.dart` está depreciado no Flutter 3.47+).
 - **SQLite local** (`sqflite`). Sem backend, **sem login**, sem Firebase, sem sincronização.
-- **Gemini via REST** com a **chave do próprio usuário** (Google AI Studio), guardada no `flutter_secure_storage`. Modelo editável em Ajustes.
+- **IA via REST com a chave do próprio usuário**: Gemini (padrão), OpenAI ou compatível (endereço editável) ou Claude, escolhidos em Ajustes. Uma chave por provedor no `flutter_secure_storage`. Modelo e **prompt do agente** (instruções, entrada, formato) editáveis em Ajustes; vazio = padrão. Tudo passa por `AiService` e vira o mesmo `EntryDraft`.
 - **Transcrição no aparelho** com `speech_to_text` (pt-BR). O áudio não é salvo nem enviado.
 - **Confirmação obrigatória num card que sobe de baixo**, só com **valor, categoria, data e pagamento** (à vista por padrão; crédito em N vezes se a pessoa falar) ("Os dados estão certos?"). Nada de formulário com vários campos ou abas: o dono pediu explicitamente. O resto vem da IA e é salvo como veio.
 - **Assinaturas, contas fixas e parcelados viram recorrência mensal** e são lançados pelo motor de recorrência. Ficam em **Custos fixos** (pílula na tela inicial) até a pessoa cancelar, na tela ou por voz ("cancelei a Netflix" → card "Cancelar custo fixo?").
@@ -24,7 +24,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - Marca: nome **CLT**, ícone **moeda amarela sobre fundo verde**.
 
 ## Estado do código
-Implementado e verificado: `flutter analyze` sem problemas, 87 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
+Implementado e verificado: `flutter analyze` sem problemas, 104 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
 
 ## Comandos
 ```bash

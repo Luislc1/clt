@@ -4,14 +4,19 @@ import 'package:provider/provider.dart';
 import '../../controllers/settings_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import '../widgets/glass_card.dart';
+import '../../models/ai_config.dart';
 import '../widgets/clt_logo.dart';
+import '../widgets/glass_card.dart';
 
-/// Configurar IA: chave do Google AI Studio (RF-01).
+/// Configurar IA: escolher o provedor (Gemini, OpenAI ou compatível, Claude) e colar a
+/// chave dele (RF-01, RF-14). A chave é testada antes de salvar.
 class ApiKeyView extends StatefulWidget {
-  const ApiKeyView({super.key, this.isOnboarding = false});
+  const ApiKeyView({super.key, this.isOnboarding = false, this.provider});
 
   final bool isOnboarding;
+
+  /// Provedor já escolhido (vindo de Ajustes). Sem ele, começa no provedor atual.
+  final AiProvider? provider;
 
   @override
   State<ApiKeyView> createState() => _ApiKeyViewState();
@@ -19,23 +24,41 @@ class ApiKeyView extends StatefulWidget {
 
 class _ApiKeyViewState extends State<ApiKeyView> {
   final _key = TextEditingController();
+  late final TextEditingController _baseUrl;
+  late AiProvider _provider;
   bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<SettingsController>();
+    _provider = widget.provider ?? s.provider;
+    _baseUrl = TextEditingController(text: s.baseUrl);
+    WidgetsBinding.instance.addPostFrameCallback((_) => s.clearError());
+  }
 
   @override
   void dispose() {
     _key.dispose();
+    _baseUrl.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final settings = context.read<SettingsController>();
-    final ok = await settings.saveKey(_key.text);
+    final ok = await settings.saveKey(
+      _key.text,
+      forProvider: _provider,
+      newBaseUrl: _provider == AiProvider.openai ? _baseUrl.text : null,
+    );
     if (!mounted || !ok) return;
     _key.clear();
     if (!widget.isOnboarding) {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('Chave salva e testada')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Chave salva e testada. Usando ${_provider.label}.')),
+      );
     }
     // No onboarding, a raiz do app troca sozinha para a tela inicial.
   }
@@ -43,6 +66,7 @@ class _ApiKeyViewState extends State<ApiKeyView> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsController>();
+    final p = _provider;
     return Scaffold(
       appBar: widget.isOnboarding ? null : AppBar(title: const Text('Chave da API')),
       body: SafeArea(
@@ -56,11 +80,25 @@ class _ApiKeyViewState extends State<ApiKeyView> {
             Text('Configurar IA', style: context.text.h1),
             const SizedBox(height: 12),
             Text(
-              'O CLT usa o Gemini para entender o que você fala. '
-              'Use a sua própria chave do Google AI Studio.',
+              'O CLT usa uma IA para entender o que você fala. Escolha o serviço e use a sua '
+              'própria chave.',
               style: context.text.bodyL.copyWith(color: context.palette.textSecondary),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            SegmentedButton<AiProvider>(
+              segments: [
+                for (final v in AiProvider.values) ButtonSegment(value: v, label: Text(v.label)),
+              ],
+              selected: {p},
+              onSelectionChanged: s.saving
+                  ? null
+                  : (sel) {
+                      s.clearError();
+                      setState(() => _provider = sel.first);
+                    },
+              showSelectedIcon: false,
+            ),
+            const SizedBox(height: 16),
             GlassCard(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -68,20 +106,33 @@ class _ApiKeyViewState extends State<ApiKeyView> {
                 children: [
                   Text('Como gerar', style: context.text.h3),
                   const SizedBox(height: 10),
-                  Text('1. Acesse aistudio.google.com/apikey', style: context.text.bodyM),
-                  Text('2. Toque em “Create API key”', style: context.text.bodyM),
-                  Text('3. Copie a chave e cole aqui', style: context.text.bodyM),
+                  for (final (i, step) in p.keySteps.indexed)
+                    Text('${i + 1}. $step', style: context.text.bodyM),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            if (p == AiProvider.openai) ...[
+              const SizedBox(height: 20),
+              TextField(
+                controller: _baseUrl,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Endereço da API',
+                  helperText: 'Troque para usar OpenRouter, Groq, DeepSeek, Ollama…',
+                  helperMaxLines: 2,
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
             TextField(
               controller: _key,
               obscureText: _obscure,
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: 'Chave da API',
+                labelText: 'Chave da API · ${p.label}',
                 errorText: s.errorMessage,
                 errorMaxLines: 6,
                 suffixIcon: IconButton(
@@ -112,9 +163,7 @@ class _ApiKeyViewState extends State<ApiKeyView> {
             ],
             const SizedBox(height: 24),
             Text(
-              'A chave fica guardada com segurança só neste aparelho. '
-              'Apenas o texto da sua fala é enviado ao Google, nunca o áudio. '
-              'No plano gratuito da API, o Google pode usar o conteúdo enviado para melhorar os produtos dele.',
+              'A chave fica guardada com segurança só neste aparelho. ${p.privacyNote}',
               style: context.text.bodyS,
             ),
           ],

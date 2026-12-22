@@ -25,7 +25,7 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 ### 1.3 Premissas
 - Um único usuário por aparelho. **Não há login, conta nem sincronização.**
 - Banco de dados **local em SQLite**.
-- A IA usada é o **Gemini**, por meio da **chave de API do Google AI Studio que o próprio usuário cadastra** no app.
+- A IA é escolhida pelo usuário: **Gemini** (padrão), **OpenAI ou compatível** (OpenRouter, Groq, DeepSeek, Ollama…) ou **Claude**, sempre com a **chave de API que o próprio usuário cadastra** no app.
 - Arquitetura **MVC** em Flutter.
 
 ---
@@ -33,7 +33,7 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 ## 2. Escopo
 
 ### 2.1 Dentro do MVP
-1. Cadastro, teste, troca e remoção da chave de API do Gemini.
+1. Escolha da IA (Gemini, OpenAI ou compatível, Claude) e cadastro, teste, troca e remoção da chave de cada uma. Prompt do agente editável.
 2. Lançamento por voz com transcrição em português.
 3. Interpretação da fala pela IA, com saída estruturada (JSON).
 4. Card de confirmação obrigatório antes de salvar (valor, categoria e data).
@@ -58,19 +58,19 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 
 ## 3. Requisitos funcionais
 
-### RF-01 · Chave de API do Gemini
+### RF-01 · Chave de API
 - Na primeira abertura sem chave salva, o app mostra a tela **Configurar IA**.
-- O usuário cola a chave do Google AI Studio. Um link de ajuda explica onde gerá-la (aistudio.google.com → Get API key).
+- O usuário escolhe o serviço (Gemini, OpenAI ou Claude) e cola a chave. Cada serviço tem o passo a passo de onde gerá-la (aistudio.google.com, platform.openai.com, platform.claude.com).
 - Ao salvar, o app **testa a chave** com uma chamada leve à API (listar modelos). Só salva se a resposta for válida.
 - A chave fica no armazenamento seguro do sistema (`flutter_secure_storage`). **Nunca vai para o SQLite, para logs ou para mensagens de erro.**
 - O usuário pode pular ("Configurar depois"). Sem chave, o lançamento manual funciona e o botão de voz leva à configuração.
-- Em Ajustes: ver se há chave (mostrar só os 4 últimos caracteres), trocar, remover e escolher o **modelo** (campo de texto com um valor padrão; veja ARQUITETURA.md §6).
-- A tela mostra um aviso: no plano gratuito da API, o Google pode usar o conteúdo enviado para melhorar os produtos dele. Só o texto transcrito é enviado, nunca o áudio.
+- Em Ajustes: ver se há chave (mostrar só os 4 últimos caracteres), trocar, remover e escolher o **modelo** (campo de texto com um valor padrão; veja ARQUITETURA.md §6). Detalhes em RF-14.
+- A tela mostra o aviso de privacidade do serviço escolhido (ex.: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado). Só o texto transcrito é enviado, nunca o áudio.
 
 ### RF-02 · Lançamento por voz
 - Botão de microfone grande na tela inicial. **Segurar para falar, soltar para enviar.** Um toque curto abre a gravação em modo "toque para parar".
 - A transcrição usa `speech_to_text` (reconhecimento do próprio sistema), em pt-BR, com texto parcial aparecendo em tempo real.
-- Ao soltar, o texto final vai ao Gemini junto com a data de hoje e a lista de categorias.
+- Ao soltar, o texto final vai à IA escolhida junto com a data de hoje, a lista de categorias e os custos fixos ativos.
 - Enquanto a IA responde, aparece um estado de "Entendendo…" com a transcrição visível.
 - Se o usuário não falar nada ou a transcrição vier vazia, o app avisa e não chama a IA.
 - O áudio **não é gravado em arquivo nem armazenado**.
@@ -144,6 +144,16 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - **Por voz**: "Coloquei 500 na reserva" (guardar), "Tirei 200 da reserva" (retirar), "Minha reserva tem 10 mil" (corrigir o total). Abre o card **"Reserva de emergência"** com Guardar / Retirar / Corrigir, o valor e a data; nada é gravado sem confirmar.
 - Guardar **tira do saldo do mês** e retirar devolve (linha "Guardado na reserva" no cartão de saldo). Corrigir o total não mexe no saldo.
 
+### RF-14 · Escolher a IA e editar o prompt do agente
+- Em **Ajustes → Inteligência artificial**: Gemini | OpenAI | Claude. Cada serviço guarda a **sua própria chave** e o **seu modelo**; trocar de serviço não apaga as outras chaves. Salvar uma chave testada passa a usar aquele serviço.
+- **OpenAI ou compatível**: campo **Endereço da API** (padrão `https://api.openai.com/v1`) para usar OpenRouter, Groq, DeepSeek, Ollama ou qualquer API no formato Chat Completions.
+- Modelos padrão: `gemini-3.5-flash-lite`, `gpt-6-luna`, `claude-opus-5-5` (o `claude-haiku-5-5` é mais barato). Vazio volta ao padrão.
+- **Prompt do agente**: três textos editáveis, cada um com "Restaurar padrão":
+  - **Instruções** (marcadores `{hoje}`, `{dia_semana}`, `{categorias}`, `{custos_fixos}`);
+  - **Entrada** (`{frase}`, `{hoje}`), o que vai como mensagem do usuário;
+  - **Formato da resposta** (`{campos}`, `{slugs}`). Personalizado, o app deixa de impor o schema e pede só JSON; os nomes dos campos precisam continuar os mesmos.
+- Texto vazio ou igual ao padrão = padrão (atualizações do app continuam valendo). A validação RN-10 vale para qualquer prompt.
+
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
 - Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.
@@ -184,7 +194,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ### 5.1 Gasto simples por voz
 1. Usuário segura o microfone e fala: "Almocei no Restaurante da Maria, 32 reais, no Pix".
 2. O texto aparece em tempo real. Usuário solta.
-3. App envia o texto ao Gemini → recebe JSON.
+3. App envia o texto à IA escolhida → recebe JSON.
 4. Sobe o card "Os dados estão certos?": −R$ 32,00 · Alimentação · Hoje.
 5. Usuário toca Sim, lançar → lançamento salvo → volta à tela inicial com o saldo atualizado e um aviso "Lançado".
 
@@ -211,7 +221,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 |---|---|
 | RNF-01 | Offline-first: todo dado fica em SQLite local. Só a interpretação por IA usa internet. |
 | RNF-02 | Sem backend próprio, sem Firebase, sem login. |
-| RNF-03 | Chave da API só no armazenamento seguro. Nunca em log, analytics ou crash report. |
+| RNF-03 | Chaves da API só no armazenamento seguro (uma por serviço). Nunca em log, analytics, crash report ou mensagem de erro. |
 | RNF-04 | Tempo entre soltar o botão e ver a confirmação: alvo < 3 s em 4G. Timeout da IA: 20 s. |
 | RNF-05 | Interface em pt-BR, moeda em BRL (R$ 1.234,56), datas dd/MM/aaaa. |
 | RNF-06 | Acessibilidade: alvos de toque ≥ 44 px, contraste ≥ 4,5:1, rótulos em botões só com ícone. |
@@ -234,6 +244,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - [ ] Falar "cancelei a Netflix" abre "Cancelar custo fixo?" com a Netflix marcada; "Sim, cancelar" tira ela de Custos fixos.
 - [ ] Sem internet, o lançamento manual funciona e o botão de voz explica o motivo de não funcionar.
 - [ ] A chave não aparece em nenhum log (`flutter logs`) nem no banco SQLite.
+- [ ] Com uma chave da OpenAI ou do Claude salva em Ajustes, "almocei 32 no pix" abre o mesmo card que com o Gemini.
+- [ ] Mudar a Entrada do prompt para `Frase: {frase}` e salvar continua lançando; "Restaurar padrão" volta ao texto original.
 
 ---
 
@@ -258,9 +270,9 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | Risco | Mitigação |
 |---|---|
 | Reconhecimento de voz erra números ("cento e oitenta e dois e trinta") | A IA recebe o texto bruto e normaliza. A confirmação é obrigatória. |
-| Cota do plano gratuito do Gemini acaba | Mensagem clara e lançamento manual como alternativa. Modelo configurável. |
+| Cota ou créditos da IA acabam | Mensagem clara (com onde adicionar créditos), lançamento manual como alternativa, outro serviço em Ajustes. |
 | Créditos pré-pagos da conta paga acabam (HTTP 402): todas as chaves da conta param | Mensagem em português com o caminho: adicionar créditos ou usar chave de um projeto sem cobrança (plano gratuito). O teste da chave já acusa ao salvar. |
-| Nome de modelo do Gemini descontinuado | Modelo editável em Ajustes. Erro 404 mostra "Modelo indisponível, troque em Ajustes". |
+| Nome de modelo descontinuado | Modelo editável em Ajustes. Erro 404 mostra "Modelo indisponível, troque em Ajustes". |
 | Perda do aparelho apaga os dados | Backup/exportação planejado para a v1.1. |
 
 ---

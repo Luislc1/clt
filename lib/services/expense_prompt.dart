@@ -1,37 +1,24 @@
 import '../core/utils/dates.dart';
 import '../models/category.dart';
 
-/// Instrução de sistema e schema de resposta enviados ao Gemini (docs/ARQUITETURA.md §6).
+/// Instruções, mensagem e formato de resposta enviados à IA (docs/ARQUITETURA.md §6).
+/// Os três textos podem ser trocados em Ajustes; os padrões ficam aqui.
 class ExpensePrompt {
   ExpensePrompt._();
 
-  static String systemInstruction({
-    required DateTime today,
-    required List<EntryCategory> categories,
-    List<String> fixedCosts = const [],
-  }) {
-    final weekday = const [
-      'segunda-feira',
-      'terça-feira',
-      'quarta-feira',
-      'quinta-feira',
-      'sexta-feira',
-      'sábado',
-      'domingo',
-    ][today.weekday - 1];
-    final catList = categories.map((c) => '- ${c.slug}: ${c.name} (${c.kind.ai})').join('\n');
-    final fixedList = fixedCosts.isEmpty ? '(nenhum)' : fixedCosts.map((f) => '- $f').join('\n');
-
-    return '''
+  /// Instruções padrão do agente. Marcadores trocados a cada fala:
+  /// {hoje} (AAAA-MM-DD), {dia_semana}, {categorias} (slug: nome) e {custos_fixos}.
+  static const String defaultSystemTemplate =
+      '''
 Você extrai UM lançamento financeiro de uma frase falada em português do Brasil e responde só com o JSON do schema.
 
-Hoje é ${Dates.toIso(today)} ($weekday). Fuso: America/Sao_Paulo.
+Hoje é {hoje} ({dia_semana}). Fuso: America/Sao_Paulo.
 
 Categorias disponíveis (use exatamente o slug):
-$catList
+{categorias}
 
 Custos fixos ativos (assinaturas e contas que o app já lança todo mês):
-$fixedList
+{custos_fixos}
 
 Regras:
 0. acao: "cancelar_fixo" quando a pessoa disser que cancelou ou parou de pagar uma assinatura ou conta fixa ("cancelei a Netflix", "não pago mais a academia", "tira o Spotify dos fixos"). Aí preencha fixo_nome com o nome exatamente como está na lista de custos fixos ativos (ou como foi dito, se não estiver) e use null nos campos que não se aplicam. "reserva" quando a pessoa falar da reserva de emergência (ou "poupança", "caixinha", "reserva"): "coloquei 500 na reserva", "guardei 200 na caixinha" → reserva_movimento "guardar"; "tirei 300 da reserva" → "retirar"; "minha reserva tem 10 mil", "tenho 8 mil guardados" → "definir" (o total atual). O valor vai em valor_total e a data em data. Em todo o resto, "lancamento".
@@ -52,7 +39,55 @@ Regras:
 11. categoria: escolha a mais específica. Assinaturas digitais -> "assinaturas". Compras de produtos pela internet -> "compras_online", exceto comida por app -> "alimentacao". Se NÃO der para saber o nicho do gasto com segurança, use "${EntryCategory.otherExpense}" (ou "${EntryCategory.otherIncome}" para receitas) e preencha categoria_outro com um nome curto sugerido ("Hobbies", "Presentes").
 12. confianca: 0 a 1, o quanto você tem certeza do conjunto.
 Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedutíveis pelas regras acima.''';
+
+  /// Mensagem com a fala. {frase} é o texto transcrito.
+  static const defaultInputTemplate = '{frase}';
+
+  /// Formato da resposta (usado quando a API não recebe o schema). {campos} e {slugs}.
+  static const defaultOutputTemplate =
+      'Formato da resposta: um único objeto JSON, sem texto antes ou depois e sem markdown, '
+      'com exatamente as chaves {campos}. Use null quando não souber. "categoria" deve ser '
+      'um destes slugs: {slugs}.';
+
+  /// Troca cada {marcador} pelo valor. Marcadores desconhecidos ficam como estão.
+  static String render(String template, Map<String, String> values) =>
+      template.replaceAllMapped(RegExp(r'\{([a-z_]+)\}'), (m) => values[m[1]] ?? m[0]!);
+
+  static String weekdayOf(DateTime d) => const [
+    'segunda-feira',
+    'terça-feira',
+    'quarta-feira',
+    'quinta-feira',
+    'sexta-feira',
+    'sábado',
+    'domingo',
+  ][d.weekday - 1];
+
+  static String systemInstruction({
+    required DateTime today,
+    required List<EntryCategory> categories,
+    List<String> fixedCosts = const [],
+    String? template,
+  }) {
+    final catList = categories.map((c) => '- ${c.slug}: ${c.name} (${c.kind.ai})').join('\n');
+    final fixedList = fixedCosts.isEmpty ? '(nenhum)' : fixedCosts.map((f) => '- $f').join('\n');
+    return render(template ?? defaultSystemTemplate, {
+      'hoje': Dates.toIso(today),
+      'dia_semana': weekdayOf(today),
+      'categorias': catList,
+      'custos_fixos': fixedList,
+    });
   }
+
+  /// Mensagem do usuário: a fala dentro do modelo de entrada.
+  static String userMessage(String transcript, {required DateTime today, String? template}) =>
+      render(template ?? defaultInputTemplate, {'frase': transcript, 'hoje': Dates.toIso(today)});
+
+  /// Instrução de formato da resposta (sem schema).
+  static String outputInstruction(List<EntryCategory> categories, {String? template}) => render(
+    template ?? defaultOutputTemplate,
+    {'campos': fields.join(', '), 'slugs': categories.map((c) => c.slug).join(', ')},
+  );
 
   /// Schema no formato OpenAPI (tipos em maiúsculas) de `generationConfig.responseSchema`.
   /// Alternativa usada se a API recusar o [jsonSchema].
@@ -208,7 +243,6 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
   };
 
   /// Acrescentado à instrução quando a API não aceita schema: descreve o JSON esperado.
-  static String plainJsonHint(List<EntryCategory> categories) => '''
-
-Formato da resposta: um único objeto JSON, sem texto antes ou depois e sem markdown, com exatamente as chaves ${fields.join(', ')}. Use null quando não souber. "categoria" deve ser um destes slugs: ${categories.map((c) => c.slug).join(', ')}.''';
+  static String plainJsonHint(List<EntryCategory> categories, {String? template}) =>
+      '\n\n${outputInstruction(categories, template: template)}';
 }

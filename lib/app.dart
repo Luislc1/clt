@@ -17,7 +17,7 @@ import 'data/repositories/reserve_repository.dart';
 import 'data/repositories/salary_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'services/connectivity_service.dart';
-import 'services/gemini_service.dart';
+import 'services/ai_service.dart';
 import 'services/speech_service.dart';
 import 'views/home/home_view.dart';
 import 'views/settings/api_key_view.dart';
@@ -45,7 +45,7 @@ class CltApp extends StatelessWidget {
         Provider(create: (_) => SalaryRepository(database)),
         Provider(create: (_) => ReserveRepository(database)),
         Provider(create: (_) => SpeechService()),
-        Provider(create: (_) => GeminiService()),
+        Provider(create: (_) => AiService()),
         Provider(create: (_) => const ConnectivityService()),
         // Controllers globais
         ChangeNotifierProvider(create: (c) => ThemeController(c.read(), dark: darkTheme)),

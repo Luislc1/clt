@@ -4,7 +4,7 @@
 
 # CLT
 
-Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, o Gemini entende e você confirma.
+Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, a IA (Gemini, OpenAI ou Claude, com a sua chave) entende e você confirma.
 
 - **Fale e confirme**: segure o microfone, diga "Almocei no Restaurante da Maria, 32 reais, no Pix" e confira os campos antes de salvar.
 - **Assinaturas, contas fixas e parcelas** viram custo mensal e são lançadas sozinhas todo mês.
@@ -21,7 +21,7 @@ Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, o Gemini en
 | Histórico | Lançamentos do mês agrupados por dia, com filtro por categoria, edição e exclusão |
 | Gastos por categoria | Total, barra proporcional e percentual de cada categoria |
 | Fixos do mês | Assinaturas, contas fixas e parcelas ativas, com total comprometido, edição e cancelamento |
-| Ajustes | Chave da API (só os 4 últimos caracteres visíveis) e modelo do Gemini |
+| Ajustes | IA (Gemini, OpenAI ou compatível, Claude), chave de cada uma (só os 4 últimos caracteres visíveis), modelo e prompt do agente |
 
 ## Começo rápido
 
@@ -43,7 +43,7 @@ lib/
 ├── core/         tema, cores, tipografia, dinheiro e datas
 ├── models/       lançamento, recorrência, categoria, rascunho, totais
 ├── data/         SQLite e repositórios
-├── services/     voz, Gemini, conectividade, motor de recorrência
+├── services/     voz, IA (Gemini, OpenAI, Claude), conectividade, motor de recorrência
 ├── controllers/  estado das telas
 └── views/        telas e widgets
 ```
@@ -53,7 +53,7 @@ Dinheiro sempre em centavos inteiros, datas em `AAAA-MM-DD`, chave da API só no
 ## Documentação
 
 - [PRD](docs/PRD.md): requisitos, regras de negócio e critérios de aceite
-- [Arquitetura](docs/ARQUITETURA.md): camadas, schema, motor de recorrência e contrato com o Gemini
+- [Arquitetura](docs/ARQUITETURA.md): camadas, schema, motor de recorrência e contrato com a IA
 - [Setup](docs/SETUP.md): requisitos, permissões, ícones e instalação no celular
 - [Mídia kit](docs/midia-kit/GUIA_DE_MARCA.md): cores, tipografia, logo e componentes
 - [AGENTS.md](AGENTS.md) e `.agents/rules/`: regras para agentes de código

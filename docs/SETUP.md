@@ -17,7 +17,7 @@ flutter test
 flutter run
 ```
 
-No primeiro uso, o app pede a chave do Google AI Studio (aistudio.google.com/apikey). Dá para pular e lançar só manualmente.
+No primeiro uso, o app pede a chave da IA: Gemini (aistudio.google.com/apikey), OpenAI ou compatível (platform.openai.com/api-keys) ou Claude (platform.claude.com). Dá para pular e lançar só manualmente; o serviço, o modelo e o prompt mudam depois em Ajustes.
 
 ## 3. O que já está configurado
 
@@ -53,6 +53,6 @@ dart run flutter_launcher_icons                    # aplica no Android e no iOS
 ## 6. Verificado neste repositório
 
 - `flutter analyze`: sem problemas.
-- `flutter test`: 87 testes passando.
+- `flutter test`: 104 testes passando.
 - `flutter build apk --debug`: ok.
 - `flutter build ios --debug --no-codesign`: ok.
