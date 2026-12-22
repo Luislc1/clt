@@ -40,8 +40,8 @@ class EntryTile extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: AppColors.expense.withValues(alpha: 0.15),
-        child: const Icon(Icons.delete_outline_rounded, color: AppColors.expense),
+        color: context.palette.expense.withValues(alpha: 0.15),
+        child: Icon(Icons.delete_outline_rounded, color: context.palette.expense),
       ),
       confirmDismiss: (_) => confirmDelete(context, entry),
       onDismissed: (_) => onDelete(),
@@ -53,8 +53,8 @@ class EntryTile extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 64),
             padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.divider)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.palette.divider)),
             ),
             child: Row(
               children: [
@@ -69,25 +69,25 @@ class EntryTile extends StatelessWidget {
                           Flexible(
                             child: Text(
                               entry.displayTitle,
-                              style: AppText.bodyM.copyWith(fontWeight: FontWeight.w500),
+                              style: context.text.bodyM.copyWith(fontWeight: FontWeight.w500),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (entry.source == EntrySource.recurrence) ...[
                             const SizedBox(width: 6),
-                            const Icon(
+                            Icon(
                               Icons.repeat_rounded,
                               size: 14,
-                              color: AppColors.textMuted,
+                              color: context.palette.textMuted,
                               semanticLabel: 'Recorrente',
                             ),
                           ],
                           if (entry.channel == Channel.online) ...[
                             const SizedBox(width: 6),
-                            const Icon(
+                            Icon(
                               Icons.language_rounded,
                               size: 14,
-                              color: AppColors.textMuted,
+                              color: context.palette.textMuted,
                               semanticLabel: 'Online',
                             ),
                           ],
@@ -96,7 +96,7 @@ class EntryTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: AppText.bodyS.copyWith(fontSize: 12),
+                        style: context.text.bodyS.copyWith(fontSize: 12),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -130,7 +130,7 @@ class EntryTile extends StatelessWidget {
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Excluir', style: TextStyle(color: AppColors.expense)),
+              child: Text('Excluir', style: TextStyle(color: context.palette.expense)),
             ),
           ],
         ),

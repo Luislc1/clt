@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/home_controller.dart';
+import '../../controllers/theme_controller.dart';
 import '../../controllers/voice_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -32,15 +33,15 @@ class HomeView extends StatelessWidget {
     final listening = context.select<VoiceController, bool>((v) => v.state == VoiceState.listening);
 
     return Scaffold(
+      appBar: _HomeAppBar(home: home),
       body: SafeArea(
+        top: false,
         bottom: false,
         child: RefreshIndicator(
           onRefresh: home.refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 140),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 140),
             children: [
-              _Header(home: home),
-              const SizedBox(height: 20),
               _SummaryCard(home: home),
               if (home.byCategory.isNotEmpty) ...[
                 const SizedBox(height: 28),
@@ -78,7 +79,7 @@ class HomeView extends StatelessWidget {
               IconButton(
                 tooltip: 'Fixos do mês',
                 icon: const Icon(Icons.event_repeat_rounded),
-                color: AppColors.textSecondary,
+                color: context.palette.textSecondary,
                 iconSize: 26,
                 onPressed: () =>
                     Navigator.of(context)
@@ -95,7 +96,7 @@ class HomeView extends StatelessWidget {
               IconButton(
                 tooltip: 'Lançar manualmente',
                 icon: const Icon(Icons.add_rounded),
-                color: AppColors.textSecondary,
+                color: context.palette.textSecondary,
                 iconSize: 28,
                 onPressed: () => ConfirmEntrySheet.show(context, EntryDraft.manual(Dates.today())),
               ),
@@ -166,41 +167,71 @@ class HomeView extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.home});
+/// AppBar da tela inicial: moeda, seletor de mês, tema e ajustes.
+class _HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _HomeAppBar({required this.home});
   final HomeController home;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const CltSymbol(size: 30),
-      const SizedBox(width: 4),
-      IconButton(
-        tooltip: 'Mês anterior',
-        onPressed: home.previousMonth,
-        icon: const Icon(Icons.chevron_left_rounded),
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>();
+    return AppBar(
+      leadingWidth: 48,
+      leading: const Padding(
+        padding: EdgeInsets.only(left: 16),
+        child: Center(child: CltSymbol(size: 28)),
       ),
-      Expanded(
-        child: Text(
-          Dates.monthLabel(home.month),
-          style: AppText.h3,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
+      titleSpacing: 0,
+      title: Row(
+        children: [
+          IconButton(
+            tooltip: 'Mês anterior',
+            onPressed: home.previousMonth,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          // Diminui a fonte em vez de cortar o nome do mês em telas estreitas.
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(Dates.monthLabel(home.month), style: context.text.h3, maxLines: 1),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próximo mês',
+            onPressed: home.isCurrentMonth ? null : home.nextMonth,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: theme.isDark ? 'Usar tema claro' : 'Usar tema escuro',
+          onPressed: theme.toggle,
+          icon: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            transitionBuilder: (child, anim) => RotationTransition(
+              turns: Tween(begin: 0.75, end: 1.0).animate(anim),
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: Icon(
+              theme.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              key: ValueKey(theme.isDark),
+            ),
+          ),
         ),
-      ),
-      IconButton(
-        tooltip: 'Próximo mês',
-        onPressed: home.isCurrentMonth ? null : home.nextMonth,
-        icon: const Icon(Icons.chevron_right_rounded),
-      ),
-      IconButton(
-        tooltip: 'Ajustes',
-        icon: const Icon(Icons.tune_rounded),
-        onPressed: () =>
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsView())),
-      ),
-    ],
-  );
+        IconButton(
+          tooltip: 'Ajustes',
+          icon: const Icon(Icons.tune_rounded),
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsView())),
+        ),
+        const SizedBox(width: 6),
+      ],
+    );
+  }
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -214,12 +245,12 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Saldo do mês', style: AppText.bodyS),
+          Text('Saldo do mês', style: context.text.bodyS),
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(Money.format(s.balanceCents), style: AppText.moneyXL),
+            child: Text(Money.format(s.balanceCents), style: context.text.moneyXL),
           ),
           const SizedBox(height: 18),
           Row(
@@ -256,11 +287,17 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: AppColors.shade, borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(
+      color: context.palette.shade,
+      borderRadius: BorderRadius.circular(14),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppText.bodyS.copyWith(fontSize: 12, color: AppColors.textMuted)),
+        Text(
+          label,
+          style: context.text.bodyS.copyWith(fontSize: 12, color: context.palette.textMuted),
+        ),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -285,7 +322,7 @@ class _CategoryBreakdown extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: Text('Por categoria', style: AppText.h3)),
+            Expanded(child: Text('Por categoria', style: context.text.h3)),
             if (home.byCategory.length > _shown)
               TextButton(
                 onPressed: () =>
@@ -314,7 +351,7 @@ class _EntriesHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Expanded(child: Text('Lançamentos', style: AppText.h3)),
+      Expanded(child: Text('Lançamentos', style: context.text.h3)),
       if (home.entries.isNotEmpty)
         TextButton(
           onPressed: () => HistoryView.open(context, month: home.month),
@@ -328,15 +365,15 @@ class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 40),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 40),
     child: Column(
       children: [
-        CltSymbol(size: 44, color: AppColors.textMuted),
-        SizedBox(height: 12),
+        CltSymbol(size: 44, color: context.palette.textMuted),
+        const SizedBox(height: 12),
         Text(
           'Nenhum lançamento neste mês.\nSegure o microfone e fale um gasto.',
-          style: AppText.bodyS,
+          style: context.text.bodyS,
           textAlign: TextAlign.center,
         ),
       ],

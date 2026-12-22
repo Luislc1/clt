@@ -60,16 +60,16 @@ class _VoiceSheetState extends State<VoiceSheet> {
         const SizedBox(height: 16),
         Semantics(
           liveRegion: true,
-          child: Text(_title(v), style: AppText.h3, textAlign: TextAlign.center),
+          child: Text(_title(v), style: context.text.h3, textAlign: TextAlign.center),
         ),
         const SizedBox(height: 16),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Text(
             v.transcript.isEmpty ? 'Ex.: “Gastei 45 reais no posto ontem”' : '“${v.transcript}”',
-            style: AppText.bodyL.copyWith(
+            style: context.text.bodyL.copyWith(
               fontSize: 20,
-              color: v.transcript.isEmpty ? AppColors.textMuted : AppColors.textPrimary,
+              color: v.transcript.isEmpty ? context.palette.textMuted : context.palette.textPrimary,
             ),
             textAlign: TextAlign.center,
           ),
@@ -78,14 +78,14 @@ class _VoiceSheetState extends State<VoiceSheet> {
           const SizedBox(height: 12),
           Text(
             v.errorMessage!,
-            style: AppText.bodyM.copyWith(color: AppColors.expense),
+            style: context.text.bodyM.copyWith(color: context.palette.expense),
             textAlign: TextAlign.center,
           ),
           if (v.errorDetail != null) ...[
             const SizedBox(height: 8),
             SelectableText(
               'Detalhe técnico: ${v.errorDetail}',
-              style: AppText.bodyS.copyWith(fontSize: 12, color: AppColors.textMuted),
+              style: context.text.bodyS.copyWith(fontSize: 12, color: context.palette.textMuted),
               textAlign: TextAlign.center,
             ),
           ],
@@ -177,14 +177,15 @@ class _StatusIcon extends StatelessWidget {
       height: 64,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: isError ? AppColors.surfaceRaised : AppColors.gold,
+        color: isError ? context.palette.surfaceRaised : context.palette.record,
         boxShadow: [
-          if (listening) BoxShadow(color: AppColors.gold.withValues(alpha: 0.18), spreadRadius: 12),
+          if (listening)
+            BoxShadow(color: context.palette.record.withValues(alpha: 0.18), spreadRadius: 12),
         ],
       ),
       child: Icon(
         isError ? Icons.error_outline_rounded : Icons.mic_rounded,
-        color: isError ? AppColors.expense : AppColors.background,
+        color: isError ? context.palette.expense : context.palette.onRecord,
         size: 30,
       ),
     );

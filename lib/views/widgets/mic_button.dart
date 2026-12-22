@@ -32,19 +32,19 @@ class MicButton extends StatelessWidget {
           height: 76,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppColors.gold,
+            color: context.palette.record,
             boxShadow: [
               BoxShadow(
-                color: AppColors.gold.withValues(alpha: listening ? 0.22 : 0.10),
+                color: context.palette.record.withValues(alpha: listening ? 0.22 : 0.10),
                 spreadRadius: listening ? 16 : 10,
               ),
               BoxShadow(
-                color: AppColors.gold.withValues(alpha: 0.05),
+                color: context.palette.record.withValues(alpha: 0.05),
                 spreadRadius: listening ? 30 : 22,
               ),
             ],
           ),
-          child: const Icon(Icons.mic_rounded, size: 32, color: AppColors.background),
+          child: Icon(Icons.mic_rounded, size: 32, color: context.palette.onRecord),
         ),
       ),
     );

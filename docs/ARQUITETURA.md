@@ -14,6 +14,8 @@ Regras:
 - Repositório é a única classe que escreve SQL.
 - Injeção de dependência com `provider` em `lib/app.dart`.
 - UI com **`package:material_ui/material_ui.dart`**. No Flutter 3.47+ o `package:flutter/material.dart` está depreciado.
+- Cores: telas usam `context.palette` (`AppPalette`, extensão do `ThemeData`, clara ou escura) e `context.text` (estilos de `AppText` com a cor do tema). `AppColors` guarda só as cores fixas da marca (moeda, ícone). Nada de hex solto numa view.
+- Tema: `ThemeController` (claro por padrão) é lido antes do primeiro quadro em `main.dart` e salvo na tabela `settings` (chave `theme`). O `MaterialApp` recebe `theme`, `darkTheme` e `themeMode`, e as barras do sistema acompanham via `AnnotatedRegion`.
 
 ## 2. Estrutura de pastas
 
@@ -23,9 +25,9 @@ lib/
 ├── app.dart                      # MultiProvider + MaterialApp + rota inicial (_Root)
 ├── core/
 │   ├── theme/
-│   │   ├── app_colors.dart       # tokens de cor do mídia kit (verde-noite + ouro)
-│   │   ├── app_text.dart         # estilos de texto (Sora, Inter, JetBrains Mono)
-│   │   └── app_theme.dart        # ThemeData escuro
+│   │   ├── app_colors.dart       # AppColors (marca, fixas) + AppPalette clara/escura (context.palette)
+│   │   ├── app_text.dart         # estilos de texto sem cor + context.text (com a cor do tema)
+│   │   └── app_theme.dart        # AppTheme.light() (padrão) e AppTheme.dark()
 │   └── utils/
 │       ├── money.dart            # centavos <-> texto BRL, divisão de parcelas
 │       └── dates.dart            # AAAA-MM-DD, mês de referência, cabeçalho de dia
@@ -56,7 +58,8 @@ lib/
 │   ├── entry_form_controller.dart
 │   ├── history_controller.dart
 │   ├── recurrences_controller.dart
-│   └── settings_controller.dart
+│   ├── settings_controller.dart
+│   └── theme_controller.dart     # claro/escuro, salvo em settings
 └── views/
     ├── home/home_view.dart
     ├── voice/voice_sheet.dart
@@ -79,7 +82,8 @@ test/
 ├── recurrence_engine_test.dart
 ├── gemini_service_test.dart
 ├── entry_form_controller_test.dart
-└── confirm_entry_sheet_test.dart
+├── confirm_entry_sheet_test.dart
+└── theme_controller_test.dart
 tool/
 └── make_brand.py                 # regera ícones e SVGs da marca
 ```
@@ -292,4 +296,5 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
+- `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
 - Rodar: `flutter test`.

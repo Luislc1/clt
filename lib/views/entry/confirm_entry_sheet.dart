@@ -101,12 +101,12 @@ class _Card extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(title, style: AppText.h3)),
+                  Expanded(child: Text(title, style: context.text.h3)),
                   IconButton(
                     tooltip: 'Fechar',
                     onPressed: c.saving ? null : onClose,
                     icon: const Icon(Icons.close_rounded),
-                    color: AppColors.textMuted,
+                    color: context.palette.textMuted,
                   ),
                 ],
               ),
@@ -115,7 +115,7 @@ class _Card extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 40),
                   child: Text(
                     '“${d.transcript}”',
-                    style: AppText.bodyS.copyWith(color: AppColors.textMuted),
+                    style: context.text.bodyS.copyWith(color: context.palette.textMuted),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -141,7 +141,7 @@ class _Card extends StatelessWidget {
                 ],
                 // Material (e não DecoratedBox) para o toque nas linhas aparecer.
                 Material(
-                  color: AppColors.surfaceRaised,
+                  color: context.palette.surfaceRaised,
                   borderRadius: BorderRadius.circular(20),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -160,7 +160,10 @@ class _Card extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
                       'Algo errado? Toque no item para corrigir.',
-                      style: AppText.bodyS.copyWith(color: AppColors.textMuted, fontSize: 12),
+                      style: context.text.bodyS.copyWith(
+                        color: context.palette.textMuted,
+                        fontSize: 12,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -169,7 +172,7 @@ class _Card extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(
                       c.errorMessage!,
-                      style: AppText.bodyS.copyWith(color: AppColors.expense),
+                      style: context.text.bodyS.copyWith(color: context.palette.expense),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -188,12 +191,12 @@ class _Card extends StatelessWidget {
                     child: FilledButton(
                       onPressed: c.canConfirm ? () => _confirm(context, c) : null,
                       child: c.saving
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: AppColors.background,
+                                color: context.palette.onAccent,
                               ),
                             )
                           : Text(c.isEditing ? 'Salvar' : (c.fromVoice ? 'Sim, lançar' : 'Lançar')),
@@ -213,12 +216,12 @@ class _Line extends StatelessWidget {
   const _Line();
 
   @override
-  Widget build(BuildContext context) => const Divider(
+  Widget build(BuildContext context) => Divider(
     height: 1,
     thickness: 1,
     indent: 16,
     endIndent: 16,
-    color: AppColors.glassBorder,
+    color: context.palette.glassBorder,
   );
 }
 
@@ -253,13 +256,13 @@ class _Row extends StatelessWidget {
           children: [
             Row(
               children: [
-                SizedBox(width: 84, child: Text(label, style: AppText.bodyS)),
+                SizedBox(width: 84, child: Text(label, style: context.text.bodyS)),
                 Expanded(
                   child: Align(alignment: Alignment.centerRight, child: child),
                 ),
                 if (trailingIcon != null) ...[
                   const SizedBox(width: 8),
-                  Icon(trailingIcon, size: 18, color: AppColors.textMuted),
+                  Icon(trailingIcon, size: 18, color: context.palette.textMuted),
                 ],
               ],
             ),
@@ -269,9 +272,9 @@ class _Row extends StatelessWidget {
                 child: Text(
                   error ?? note!,
                   textAlign: TextAlign.right,
-                  style: AppText.bodyS.copyWith(
+                  style: context.text.bodyS.copyWith(
                     fontSize: 12,
-                    color: error != null ? AppColors.expense : AppColors.gold,
+                    color: error != null ? context.palette.expense : context.palette.accentText,
                   ),
                 ),
               ),
@@ -290,7 +293,10 @@ class _Missing extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: AppText.bodyM.copyWith(color: AppColors.gold, fontWeight: FontWeight.w600),
+    style: context.text.bodyM.copyWith(
+      color: context.palette.accentText,
+      fontWeight: FontWeight.w600,
+    ),
   );
 }
 
@@ -339,7 +345,7 @@ class _AmountRowState extends State<_AmountRow> {
     final c = widget.controller;
     final d = c.draft;
     final isExpense = d.type == EntryType.expense;
-    final color = isExpense ? AppColors.expense : AppColors.income;
+    final color = isExpense ? context.palette.expense : context.palette.income;
     final style = AppText.moneyM.copyWith(fontSize: 22, color: color);
     final label = d.recurrence == RecurrenceKind.installment ? 'Valor total' : 'Valor';
 
@@ -363,7 +369,7 @@ class _AmountRowState extends State<_AmountRow> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.done,
                   style: style,
-                  cursorColor: AppColors.gold,
+                  cursorColor: context.palette.accentText,
                   decoration: InputDecoration(
                     isDense: true,
                     filled: false,
@@ -372,7 +378,7 @@ class _AmountRowState extends State<_AmountRow> {
                     focusedBorder: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
                     hintText: '0,00',
-                    hintStyle: style.copyWith(color: AppColors.textMuted),
+                    hintStyle: style.copyWith(color: context.palette.textMuted),
                   ),
                   onChanged: c.setAmountText,
                   onSubmitted: (_) => _focus.unfocus(),
@@ -432,12 +438,16 @@ class _CategoryRowState extends State<_CategoryRow> {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(categoryIconData(selected.icon), size: 18, color: AppColors.gold),
+                    Icon(
+                      categoryIconData(selected.icon),
+                      size: 18,
+                      color: context.palette.accentText,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         c.categoryLabel!,
-                        style: AppText.bodyM.copyWith(fontWeight: FontWeight.w600),
+                        style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -464,8 +474,8 @@ class _CategoryRowState extends State<_CategoryRow> {
                               categoryIconData(cat.icon),
                               size: 16,
                               color: selected?.slug == cat.slug
-                                  ? AppColors.background
-                                  : AppColors.gold,
+                                  ? context.palette.onAccent
+                                  : context.palette.accentText,
                             ),
                             label: Text(cat.name),
                             selected: selected?.slug == cat.slug,
@@ -510,7 +520,10 @@ class _DateRow extends StatelessWidget {
       note: controller.dateWarning,
       child: date == null
           ? const _Missing('Escolher')
-          : Text(Dates.shortDay(date), style: AppText.bodyM.copyWith(fontWeight: FontWeight.w600)),
+          : Text(
+              Dates.shortDay(date),
+              style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
+            ),
     );
   }
 }
@@ -542,9 +555,9 @@ class _RecurrenceNote extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.event_repeat_rounded, size: 18, color: AppColors.gold),
+          Icon(Icons.event_repeat_rounded, size: 18, color: context.palette.accentText),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: AppText.bodyS)),
+          Expanded(child: Text(text, style: context.text.bodyS)),
         ],
       ),
     );

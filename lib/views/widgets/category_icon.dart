@@ -35,11 +35,11 @@ class CategoryIcon extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: AppColors.surfaceRaised,
+      color: context.palette.surfaceRaised,
       borderRadius: BorderRadius.circular(size * 0.3),
     ),
     alignment: Alignment.center,
-    child: Icon(categoryIconData(icon), size: size * 0.5, color: AppColors.gold),
+    child: Icon(categoryIconData(icon), size: size * 0.5, color: context.palette.accentText),
   );
 }
 
@@ -52,6 +52,8 @@ class MoneyText extends StatelessWidget {
   final TextStyle style;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: style.copyWith(color: isExpense ? AppColors.expense : AppColors.income));
+  Widget build(BuildContext context) => Text(
+    text,
+    style: style.copyWith(color: isExpense ? context.palette.expense : context.palette.income),
+  );
 }

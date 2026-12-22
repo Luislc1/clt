@@ -42,23 +42,23 @@ class _RecurrencesViewState extends State<RecurrencesView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Comprometido por mês', style: AppText.bodyS),
+                      Text('Comprometido por mês', style: context.text.bodyS),
                       const SizedBox(height: 6),
-                      Text(Money.format(c.monthlyTotalCents), style: AppText.moneyXL),
+                      Text(Money.format(c.monthlyTotalCents), style: context.text.moneyXL),
                       const SizedBox(height: 6),
                       Text(
                         '${c.items.length} ${c.items.length == 1 ? 'item ativo' : 'itens ativos'}',
-                        style: AppText.bodyS,
+                        style: context.text.bodyS,
                       ),
                     ],
                   ),
                 ),
                 if (c.items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 40),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 40),
                     child: Text(
                       'Nada fixo ainda.\nFale algo como “Assinei a Netflix, 55,90 por mês”.',
-                      style: AppText.bodyS,
+                      style: context.text.bodyS,
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -69,7 +69,7 @@ class _RecurrencesViewState extends State<RecurrencesView> {
                 ])
                   if (c.byKind(kind).isNotEmpty) ...[
                     const SizedBox(height: 28),
-                    Text(_sectionTitle(kind), style: AppText.h3),
+                    Text(_sectionTitle(kind), style: context.text.h3),
                     const SizedBox(height: 8),
                     for (final item in c.byKind(kind)) _RecurrenceTile(item: item),
                   ],
@@ -103,8 +103,8 @@ class _RecurrenceTile extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         children: [
@@ -116,11 +116,11 @@ class _RecurrenceTile extends StatelessWidget {
               children: [
                 Text(
                   r.description,
-                  style: AppText.bodyM.copyWith(fontWeight: FontWeight.w500),
+                  style: context.text.bodyM.copyWith(fontWeight: FontWeight.w500),
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(detail, style: AppText.bodyS.copyWith(fontSize: 12)),
+                Text(detail, style: context.text.bodyS.copyWith(fontSize: 12)),
                 if (r.kind == RecurrenceKind.installment && (r.totalInstallments ?? 0) > 0) ...[
                   const SizedBox(height: 6),
                   ClipRRect(
@@ -139,11 +139,11 @@ class _RecurrenceTile extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: 'Opções',
             onSelected: (v) => v == 'edit' ? _edit(context, r) : _cancel(context, r),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Editar valor e dia')),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Editar valor e dia')),
               PopupMenuItem(
                 value: 'cancel',
-                child: Text('Cancelar', style: TextStyle(color: AppColors.expense)),
+                child: Text('Cancelar', style: TextStyle(color: context.palette.expense)),
               ),
             ],
           ),
@@ -165,7 +165,7 @@ class _RecurrenceTile extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Voltar')),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Cancelar recorrência', style: TextStyle(color: AppColors.expense)),
+            child: Text('Cancelar recorrência', style: TextStyle(color: context.palette.expense)),
           ),
         ],
       ),
@@ -199,7 +199,7 @@ class _RecurrenceTile extends StatelessWidget {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 initialValue: day,
-                dropdownColor: AppColors.surface,
+                dropdownColor: context.palette.surface,
                 decoration: const InputDecoration(labelText: 'Dia da cobrança'),
                 items: [
                   for (var i = 1; i <= 31; i++) DropdownMenuItem(value: i, child: Text('Dia $i')),

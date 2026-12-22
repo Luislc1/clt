@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/home_controller.dart';
 import 'controllers/recurrences_controller.dart';
 import 'controllers/settings_controller.dart';
+import 'controllers/theme_controller.dart';
 import 'controllers/voice_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'data/database/app_database.dart';
@@ -20,9 +22,12 @@ import 'views/widgets/clt_logo.dart';
 
 /// Injeção de dependências (Model -> Controller) e tema.
 class CltApp extends StatelessWidget {
-  const CltApp({super.key, required this.database});
+  const CltApp({super.key, required this.database, this.darkTheme = false});
 
   final AppDatabase database;
+
+  /// Tema salvo, lido antes do primeiro quadro.
+  final bool darkTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +43,7 @@ class CltApp extends StatelessWidget {
         Provider(create: (_) => GeminiService()),
         Provider(create: (_) => const ConnectivityService()),
         // Controllers globais
+        ChangeNotifierProvider(create: (c) => ThemeController(c.read(), dark: darkTheme)),
         ChangeNotifierProvider(create: (c) => SettingsController(c.read(), c.read())..load()),
         ChangeNotifierProvider(create: (c) => HomeController(c.read(), c.read())..refresh()),
         ChangeNotifierProvider(
@@ -45,14 +51,23 @@ class CltApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (c) => RecurrencesController(c.read())),
       ],
-      child: MaterialApp(
-        title: 'CLT',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark(),
-        locale: const Locale('pt', 'BR'),
-        supportedLocales: const [Locale('pt', 'BR')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const _Root(),
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'CLT',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: context.watch<ThemeController>().isDark ? ThemeMode.dark : ThemeMode.light,
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          // Barras do sistema acompanham o tema (a tela inicial não tem AppBar).
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.overlayFor(Theme.of(context).brightness),
+            child: child!,
+          ),
+          home: const _Root(),
+        ),
       ),
     );
   }

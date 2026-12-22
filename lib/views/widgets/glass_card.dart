@@ -29,12 +29,12 @@ class GlassCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: r,
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [AppColors.glassFillStrong, AppColors.glassFillFaint],
+              colors: [context.palette.glassFillStrong, context.palette.glassFillFaint],
             ),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(color: context.palette.glassBorder),
           ),
           child: Stack(
             children: [
@@ -43,7 +43,7 @@ class GlassCard extends StatelessWidget {
                 left: radius / 2,
                 right: radius / 2,
                 top: 0,
-                child: Container(height: 1, color: AppColors.glassHighlight),
+                child: Container(height: 1, color: context.palette.glassHighlight),
               ),
               Padding(padding: padding, child: child),
             ],

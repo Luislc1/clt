@@ -27,15 +27,15 @@ class CategorySummaryView extends StatelessWidget {
               children: [
                 Text(
                   'Saídas em ${Dates.monthLabel(home.month).toLowerCase()}',
-                  style: AppText.bodyS,
+                  style: context.text.bodyS,
                 ),
                 const SizedBox(height: 6),
-                Text(Money.format(home.expenseTotalCents), style: AppText.moneyXL),
+                Text(Money.format(home.expenseTotalCents), style: context.text.moneyXL),
                 const SizedBox(height: 6),
                 Text(
                   '${home.byCategory.length} '
                   '${home.byCategory.length == 1 ? 'categoria' : 'categorias'}',
-                  style: AppText.bodyS,
+                  style: context.text.bodyS,
                 ),
               ],
             ),

@@ -37,11 +37,11 @@ class CategoryBar extends StatelessWidget {
                         Expanded(
                           child: Text(
                             total.name,
-                            style: AppText.bodyM,
+                            style: context.text.bodyM,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Text(pct, style: AppText.moneyS.copyWith(color: AppColors.textMuted)),
+                        Text(pct, style: AppText.moneyS.copyWith(color: context.palette.textMuted)),
                         const SizedBox(width: 10),
                         Text(Money.format(total.totalCents), style: AppText.moneyS),
                       ],

@@ -83,8 +83,8 @@ class _History extends StatelessWidget {
                                   categoryIconData(c.icon),
                                   size: 16,
                                   color: h.categoryFilter == c.id
-                                      ? AppColors.background
-                                      : AppColors.gold,
+                                      ? context.palette.onAccent
+                                      : context.palette.accentText,
                                 ),
                                 label: Text(c.name),
                                 selected: h.categoryFilter == c.id,
@@ -104,7 +104,7 @@ class _History extends StatelessWidget {
                           child: Text(
                             '${h.filtered.length} '
                             '${h.filtered.length == 1 ? 'lançamento' : 'lançamentos'}',
-                            style: AppText.bodyS,
+                            style: context.text.bodyS,
                           ),
                         ),
                         if (h.filteredIncomeCents > 0) ...[
@@ -142,7 +142,7 @@ class _History extends StatelessWidget {
                                   Expanded(
                                     child: Text(
                                       Dates.dayHeader(g.date).toUpperCase(),
-                                      style: AppText.label,
+                                      style: context.text.label,
                                     ),
                                   ),
                                   Text(
@@ -150,7 +150,7 @@ class _History extends StatelessWidget {
                                     '${Money.formatPlain(balance.abs())}',
                                     style: AppText.moneyS.copyWith(
                                       fontSize: 12,
-                                      color: AppColors.textMuted,
+                                      color: context.palette.textMuted,
                                     ),
                                   ),
                                 ],
@@ -178,13 +178,13 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CltSymbol(size: 44, color: AppColors.textMuted),
-        SizedBox(height: 12),
-        Text('Nenhum lançamento neste mês.', style: AppText.bodyS),
+        CltSymbol(size: 44, color: context.palette.textMuted),
+        const SizedBox(height: 12),
+        Text('Nenhum lançamento neste mês.', style: context.text.bodyS),
       ],
     ),
   );

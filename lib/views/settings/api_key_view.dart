@@ -53,24 +53,24 @@ class _ApiKeyViewState extends State<ApiKeyView> {
               const Align(alignment: Alignment.centerLeft, child: CltLogo(height: 36)),
               const SizedBox(height: 40),
             ],
-            const Text('Configurar IA', style: AppText.h1),
+            Text('Configurar IA', style: context.text.h1),
             const SizedBox(height: 12),
             Text(
               'O CLT usa o Gemini para entender o que você fala. '
               'Use a sua própria chave do Google AI Studio.',
-              style: AppText.bodyL.copyWith(color: AppColors.textSecondary),
+              style: context.text.bodyL.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: 24),
-            const GlassCard(
-              padding: EdgeInsets.all(18),
+            GlassCard(
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Como gerar', style: AppText.h3),
-                  SizedBox(height: 10),
-                  Text('1. Acesse aistudio.google.com/apikey', style: AppText.bodyM),
-                  Text('2. Toque em “Create API key”', style: AppText.bodyM),
-                  Text('3. Copie a chave e cole aqui', style: AppText.bodyM),
+                  Text('Como gerar', style: context.text.h3),
+                  const SizedBox(height: 10),
+                  Text('1. Acesse aistudio.google.com/apikey', style: context.text.bodyM),
+                  Text('2. Toque em “Create API key”', style: context.text.bodyM),
+                  Text('3. Copie a chave e cole aqui', style: context.text.bodyM),
                 ],
               ),
             ),
@@ -111,11 +111,11 @@ class _ApiKeyViewState extends State<ApiKeyView> {
               ),
             ],
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'A chave fica guardada com segurança só neste aparelho. '
               'Apenas o texto da sua fala é enviado ao Google, nunca o áudio. '
               'No plano gratuito da API, o Google pode usar o conteúdo enviado para melhorar os produtos dele.',
-              style: AppText.bodyS,
+              style: context.text.bodyS,
             ),
           ],
         ),

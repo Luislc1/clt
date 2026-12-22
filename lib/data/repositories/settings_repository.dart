@@ -15,6 +15,7 @@ class SettingsRepository {
   static const _apiKeyKey = 'gemini_api_key';
   static const _modelKey = 'gemini_model';
   static const _onboardingKey = 'onboarding_done';
+  static const _themeKey = 'theme';
   static const defaultModel = 'gemini-3.5-flash-lite';
 
   // ---- chave da API (secure storage) ----
@@ -29,6 +30,10 @@ class SettingsRepository {
   /// true depois que o usuário salvou a chave ou tocou em "Configurar depois".
   Future<bool> onboardingDone() async => (await _get(_onboardingKey)) == '1';
   Future<void> setOnboardingDone() => _set(_onboardingKey, '1');
+
+  /// Tema escolhido pelo usuário. Padrão: claro.
+  Future<bool> darkTheme() async => (await _get(_themeKey)) == 'dark';
+  Future<void> setDarkTheme(bool dark) => _set(_themeKey, dark ? 'dark' : 'light');
 
   Future<String?> _get(String key) async {
     final rows = await _db.query('settings', where: 'key = ?', whereArgs: [key], limit: 1);

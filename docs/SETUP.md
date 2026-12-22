@@ -25,13 +25,13 @@ No primeiro uso, o app pede a chave do Google AI Studio (aistudio.google.com/api
 - `RECORD_AUDIO` e `INTERNET`.
 - `<queries>` com `android.speech.RecognitionService` (Android 11+, para o `speech_to_text` achar o reconhecedor).
 - Nome exibido **CLT**, ícone adaptável (moeda sobre `#13924C`) e monocromático (Android 13+).
-- Tela de abertura verde-noite (`@color/splash_background`), inclusive no Android 12+ (`values-v31`).
+- Tela de abertura branca (`@color/splash_background`), verde-noite quando o sistema está no modo escuro (`values-night`), inclusive no Android 12+ (`values-v31`).
 - `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)` e `compileSdk = maxOf(flutter.compileSdkVersion, 37)`.
 
 ### iOS (`ios/Runner/Info.plist`)
 - `CFBundleDisplayName` = CLT.
 - `NSMicrophoneUsageDescription` e `NSSpeechRecognitionUsageDescription` em português.
-- Tela de abertura com fundo verde-noite.
+- Tela de abertura com a cor de fundo do sistema (`systemBackgroundColor`: branca, ou preta no modo escuro).
 
 A permissão de microfone é pedida pelo `speech_to_text` ao gravar pela primeira vez. O `permission_handler` só abre os ajustes do aparelho se ela for negada, então **não** é preciso configurar macros `PERMISSION_*` no Podfile.
 
@@ -53,6 +53,6 @@ dart run flutter_launcher_icons                    # aplica no Android e no iOS
 ## 6. Verificado neste repositório
 
 - `flutter analyze`: sem problemas.
-- `flutter test`: 54 testes passando.
+- `flutter test`: 57 testes passando.
 - `flutter build apk --debug`: ok.
 - `flutter build ios --debug --no-codesign`: ok.

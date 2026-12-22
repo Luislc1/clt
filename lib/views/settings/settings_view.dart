@@ -42,14 +42,14 @@ class _SettingsViewState extends State<SettingsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Chave do Google AI Studio', style: AppText.h3),
+                Text('Chave do Google AI Studio', style: context.text.h3),
                 const SizedBox(height: 8),
                 Text(
                   s.hasKey
                       ? 'Configurada · •••• ${s.keySuffix ?? ''}'
                       : 'Não configurada. O lançamento por voz fica desativado.',
-                  style: AppText.bodyM.copyWith(
-                    color: s.hasKey ? AppColors.income : AppColors.textSecondary,
+                  style: context.text.bodyM.copyWith(
+                    color: s.hasKey ? context.palette.income : context.palette.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -78,18 +78,18 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ),
           const SizedBox(height: 28),
-          const Text('Modelo do Gemini', style: AppText.h3),
+          Text('Modelo do Gemini', style: context.text.h3),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Troque se o modelo for descontinuado. Veja os disponíveis no AI Studio. '
             'Padrão: ${SettingsController.defaultModel}.',
-            style: AppText.bodyS,
+            style: context.text.bodyS,
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _model,
             autocorrect: false,
-            style: AppText.moneyS.copyWith(color: AppColors.textPrimary),
+            style: AppText.moneyS.copyWith(color: context.palette.textPrimary),
             decoration: InputDecoration(
               labelText: 'Nome do modelo',
               suffixIcon: IconButton(
@@ -108,7 +108,7 @@ class _SettingsViewState extends State<SettingsView> {
           const SizedBox(height: 40),
           const Center(child: CltLogo(height: 28)),
           const SizedBox(height: 8),
-          const Center(child: Text('Dados salvos só neste aparelho', style: AppText.bodyS)),
+          Center(child: Text('Dados salvos só neste aparelho', style: context.text.bodyS)),
         ],
       ),
     );
@@ -124,7 +124,7 @@ class _SettingsViewState extends State<SettingsView> {
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Voltar')),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Remover', style: TextStyle(color: AppColors.expense)),
+            child: Text('Remover', style: TextStyle(color: context.palette.expense)),
           ),
         ],
       ),

@@ -5,7 +5,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 ## Leia antes de codar
 1. @docs/PRD.md — o que o app faz, regras de negócio (RN) e critérios de aceite.
 2. @docs/ARQUITETURA.md — MVC, pastas, schema SQLite, motor de recorrência e contrato com o Gemini.
-3. @docs/midia-kit/GUIA_DE_MARCA.md — visual (verde-noite, vidro, ouro da moeda).
+3. @docs/midia-kit/GUIA_DE_MARCA.md — visual (tema claro e escuro, ouro da moeda, microfone vermelho).
 4. @docs/SETUP.md — requisitos, permissões, ícones e instalação.
 
 ## Decisões fechadas (não mudar sem o dono pedir)
@@ -17,11 +17,13 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - **Confirmação obrigatória num card que sobe de baixo**, só com **valor, categoria e data** ("Os dados estão certos?"). Nada de formulário com vários campos ou abas: o dono pediu explicitamente. O resto vem da IA e é salvo como veio.
 - **Assinaturas, contas fixas e parcelados viram recorrência mensal** e são lançados pelo motor de recorrência.
 - Categoria desconhecida vira **Outro** (com o nome sugerido pela IA, se houver).
-- Interface em **pt-BR**, moeda BRL, tema escuro único.
+- Interface em **pt-BR**, moeda BRL.
+- **Tema claro (branco) por padrão** e tema escuro (verde-noite), trocados pelo botão de sol/lua na AppBar da tela inicial; a escolha fica salva. Cores só via `context.palette` e textos via `context.text`.
+- **Botão de voz vermelho** nos dois temas (gravar = vermelho).
 - Marca: nome **CLT**, ícone **moeda amarela sobre fundo verde**.
 
 ## Estado do código
-Implementado e verificado: `flutter analyze` sem problemas, 54 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
+Implementado e verificado: `flutter analyze` sem problemas, 57 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
 
 ## Comandos
 ```bash

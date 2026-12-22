@@ -22,10 +22,12 @@ class CltSymbol extends StatelessWidget {
 
 /// Símbolo + nome "CLT" (assets/brand/logo.svg).
 class CltLogo extends StatelessWidget {
-  const CltLogo({super.key, this.height = 28, this.textColor = AppColors.textPrimary});
+  const CltLogo({super.key, this.height = 28, this.textColor});
 
   final double height;
-  final Color textColor;
+
+  /// Cor das letras. Padrão: texto principal do tema.
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -38,7 +40,7 @@ class CltLogo extends StatelessWidget {
         SizedBox(width: height * 12 / 48),
         CustomPaint(
           size: Size(height * _WordmarkPainter.width / 48, height),
-          painter: _WordmarkPainter(textColor),
+          painter: _WordmarkPainter(textColor ?? context.palette.textPrimary),
         ),
       ],
     ),

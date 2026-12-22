@@ -1,43 +1,204 @@
-import 'package:flutter/painting.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Tokens de cor do mídia kit CLT (docs/midia-kit/tokens.json).
-///
-/// Fundo verde-noite, um único acento ouro (a moeda) e verde/coral só em valores.
+/// Cores fixas da marca, iguais nos dois temas (docs/midia-kit/tokens.json).
+/// Use direto só para desenhar a moeda e o ícone; telas usam `context.palette`.
 class AppColors {
   AppColors._();
 
-  // Base verde-noite
-  static const background = Color(0xFF06110C);
-  static const surface = Color(0xFF0D1A14); // folhas (bottom sheets), diálogos
-  static const surfaceRaised = Color(0xFF16261E); // fundo de ícones, trilhos de barra
-  static const highlight = Color(0xFF23362C);
-
-  // Texto
-  static const platinum = Color(0xFFE6ECE8);
-  static const textPrimary = Color(0xFFF3F6F4);
-  static const textSecondary = Color(0xFFA6B3AC);
-  static const textMuted = Color(0xFF8C9A93);
-
-  // Marca (ícone do app: moeda amarela sobre fundo verde)
+  // Ícone do app: moeda amarela sobre fundo verde
   static const brandGreen = Color(0xFF13924C);
   static const brandGreenDeep = Color(0xFF0B6B37);
 
-  // Acento único: ouro da moeda
+  // Moeda
   static const gold = Color(0xFFF7C843);
   static const goldLight = Color(0xFFFFE28A);
-  static const goldDeep = Color(0xFFC98A12); // aro e cifrão da moeda
+  static const goldDeep = Color(0xFFC98A12); // aro e cifrão
 
-  // Semânticas (só em valores)
-  static const income = Color(0xFF6FD3A8);
-  static const expense = Color(0xFFFF8A6B);
-  static const danger = Color(0xFFFF6B6B);
+  // Fundos das telas de abertura nativas
+  static const splashLight = Color(0xFFFFFFFF);
+  static const splashDark = Color(0xFF06110C);
+}
 
-  // Vidro
-  static const glassFill = Color(0x0FFFFFFF); // branco 6%
-  static const glassFillStrong = Color(0x1AFFFFFF); // branco 10%
-  static const glassFillFaint = Color(0x05FFFFFF); // branco 2%
-  static const glassBorder = Color(0x24FFFFFF); // branco 14%
-  static const glassHighlight = Color(0x29FFFFFF); // branco 16% (borda de cima)
-  static const divider = Color(0x14FFFFFF); // branco 8%
-  static const shade = Color(0x61000000); // preto 38% (pílulas dentro do vidro)
+/// Cores que mudam com o tema claro (padrão) ou escuro. Pegue com `context.palette`.
+@immutable
+class AppPalette extends ThemeExtension<AppPalette> {
+  const AppPalette({
+    required this.background,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.accent,
+    required this.onAccent,
+    required this.accentText,
+    required this.record,
+    required this.onRecord,
+    required this.income,
+    required this.expense,
+    required this.danger,
+    required this.glassFill,
+    required this.glassFillStrong,
+    required this.glassFillFaint,
+    required this.glassBorder,
+    required this.glassHighlight,
+    required this.divider,
+    required this.shade,
+  });
+
+  /// Fundo das telas.
+  final Color background;
+
+  /// Folhas (bottom sheets) e diálogos.
+  final Color surface;
+
+  /// Fundo de ícones de categoria, trilhos de barra, card de confirmação.
+  final Color surfaceRaised;
+
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+
+  /// Preenchimento de ação: botão principal, chip selecionado (ouro da moeda).
+  final Color accent;
+  final Color onAccent;
+
+  /// Ouro legível sobre o fundo: links, ícones de categoria, avisos.
+  final Color accentText;
+
+  /// Botão de voz (vermelho = gravar) e o ícone sobre ele.
+  final Color record;
+  final Color onRecord;
+
+  /// Só em valores.
+  final Color income;
+  final Color expense;
+  final Color danger;
+
+  // Vidro e linhas
+  final Color glassFill;
+  final Color glassFillStrong;
+  final Color glassFillFaint;
+  final Color glassBorder;
+  final Color glassHighlight;
+  final Color divider;
+
+  /// Pílulas dentro do cartão de saldo.
+  final Color shade;
+
+  /// Claro (padrão): branco, texto verde-quase-preto, ouro escuro para texto.
+  /// Contraste ≥ 4,5:1 sobre branco e sobre `surfaceRaised` para todo texto.
+  static const light = AppPalette(
+    background: Color(0xFFFFFFFF),
+    surface: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFF2F5F3),
+    textPrimary: Color(0xFF0E1B14),
+    textSecondary: Color(0xFF46544C),
+    textMuted: Color(0xFF5C6B63),
+    accent: AppColors.gold,
+    onAccent: Color(0xFF1B1300),
+    accentText: Color(0xFF8A5A00),
+    record: Color(0xFFD92D20),
+    onRecord: Color(0xFFFFFFFF),
+    income: Color(0xFF0E7A43),
+    expense: Color(0xFFC2410C),
+    danger: Color(0xFFC62828),
+    glassFill: Color(0x0A0E1B14), // texto 4%
+    glassFillStrong: Color(0x1413924C), // verde da marca 8%
+    glassFillFaint: Color(0x0513924C), // verde da marca 2%
+    glassBorder: Color(0x1F0E1B14), // texto 12%
+    glassHighlight: Color(0xB3FFFFFF),
+    divider: Color(0x140E1B14), // texto 8%
+    shade: Color(0x0D0E1B14), // texto 5%
+  );
+
+  /// Escuro: o verde-noite original do mídia kit.
+  static const dark = AppPalette(
+    background: Color(0xFF06110C),
+    surface: Color(0xFF0D1A14),
+    surfaceRaised: Color(0xFF16261E),
+    textPrimary: Color(0xFFF3F6F4),
+    textSecondary: Color(0xFFA6B3AC),
+    textMuted: Color(0xFF8C9A93),
+    accent: AppColors.gold,
+    onAccent: Color(0xFF06110C),
+    accentText: AppColors.gold,
+    record: Color(0xFFE5484D),
+    onRecord: Color(0xFFFFFFFF),
+    income: Color(0xFF6FD3A8),
+    expense: Color(0xFFFF8A6B),
+    danger: Color(0xFFFF6B6B),
+    glassFill: Color(0x0FFFFFFF), // branco 6%
+    glassFillStrong: Color(0x1AFFFFFF), // branco 10%
+    glassFillFaint: Color(0x05FFFFFF), // branco 2%
+    glassBorder: Color(0x24FFFFFF), // branco 14%
+    glassHighlight: Color(0x29FFFFFF), // branco 16%
+    divider: Color(0x14FFFFFF), // branco 8%
+    shade: Color(0x61000000), // preto 38%
+  );
+
+  List<Color> get _all => [
+    background,
+    surface,
+    surfaceRaised,
+    textPrimary,
+    textSecondary,
+    textMuted,
+    accent,
+    onAccent,
+    accentText,
+    record,
+    onRecord,
+    income,
+    expense,
+    danger,
+    glassFill,
+    glassFillStrong,
+    glassFillFaint,
+    glassBorder,
+    glassHighlight,
+    divider,
+    shade,
+  ];
+
+  static AppPalette _fromList(List<Color> c) => AppPalette(
+    background: c[0],
+    surface: c[1],
+    surfaceRaised: c[2],
+    textPrimary: c[3],
+    textSecondary: c[4],
+    textMuted: c[5],
+    accent: c[6],
+    onAccent: c[7],
+    accentText: c[8],
+    record: c[9],
+    onRecord: c[10],
+    income: c[11],
+    expense: c[12],
+    danger: c[13],
+    glassFill: c[14],
+    glassFillStrong: c[15],
+    glassFillFaint: c[16],
+    glassBorder: c[17],
+    glassHighlight: c[18],
+    divider: c[19],
+    shade: c[20],
+  );
+
+  @override
+  AppPalette copyWith() => this;
+
+  /// Transição suave ao trocar de tema.
+  @override
+  AppPalette lerp(AppPalette? other, double t) {
+    if (other == null) return this;
+    final a = _all;
+    final b = other._all;
+    return _fromList([for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!]);
+  }
+}
+
+extension AppPaletteContext on BuildContext {
+  /// Cores do tema atual (extensão do `ThemeData`, montada em `AppTheme`).
+  AppPalette get palette => Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
 }

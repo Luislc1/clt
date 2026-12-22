@@ -121,11 +121,11 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Funciona sem chave e sem internet.
 
 ### RF-08 · Tela inicial
-- Seletor de mês (padrão: mês atual).
+- AppBar com a moeda, o seletor de mês (padrão: mês atual), o botão de **tema** (lua no claro, sol no escuro) e Ajustes.
 - Cartão de saldo (vidro): saldo do mês, total de entradas, total de saídas.
 - Resumo por categoria (5 maiores) com link para a tela completa (RF-10).
 - Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
-- Botão de voz fixo na parte de baixo.
+- Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
 
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
@@ -194,7 +194,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | RNF-04 | Tempo entre soltar o botão e ver a confirmação: alvo < 3 s em 4G. Timeout da IA: 20 s. |
 | RNF-05 | Interface em pt-BR, moeda em BRL (R$ 1.234,56), datas dd/MM/aaaa. |
 | RNF-06 | Acessibilidade: alvos de toque ≥ 44 px, contraste ≥ 4,5:1, rótulos em botões só com ícone. |
-| RNF-07 | Tema escuro único, seguindo o mídia kit (verde-noite, vidro, ouro da moeda). |
+| RNF-07 | Tema **claro (branco) por padrão** e tema **escuro** (verde-noite), seguindo o mídia kit. O usuário troca pelo botão de sol/lua na AppBar da tela inicial, e a escolha fica salva no aparelho. |
 | RNF-08 | Migrações de banco versionadas (`onUpgrade`), sem perder dados. |
 | RNF-09 | Código testável: regras de dinheiro, datas e recorrência em funções puras com testes unitários. |
 
