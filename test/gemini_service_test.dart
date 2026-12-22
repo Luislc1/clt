@@ -463,4 +463,53 @@ void main() {
       await service.testKey(_key, model: 'modelo-que-nao-existe');
     });
   });
+
+  group('pagamento: à vista por padrão, crédito só se falar', () {
+    Map<String, Object?> base(Map<String, Object?> extra) => {
+      'tipo': 'despesa',
+      'valor_total': 300,
+      'produto': 'Tênis',
+      'lugar': null,
+      'data': '2026-12-21',
+      'categoria': 'alimentacao',
+      'canal': 'presencial',
+      'pagamento': 'nao_informado',
+      'recorrencia': 'nenhuma',
+      'parcelas': null,
+      'dia_cobranca': null,
+      'confianca': 0.9,
+      ...extra,
+    };
+
+    Future<EntryDraft> parse(Map<String, Object?> extra) async =>
+        await _parse(GeminiService(client: MockClient((_) async => _gemini(base(extra)))))
+            as EntryDraft;
+
+    test('sem falar de crédito: à vista, sem parcelas', () async {
+      final d = await parse({});
+      expect(d.paymentMethod, isNull);
+      expect(d.recurrence, RecurrenceKind.none);
+      expect(d.installments, isNull);
+    });
+
+    test('"no crédito em 3x" vira parcelado mesmo se a IA não marcar a recorrência', () async {
+      final d = await parse({'pagamento': 'credito', 'parcelas': 3});
+      expect(d.paymentMethod, PaymentMethod.credit);
+      expect(d.recurrence, RecurrenceKind.installment);
+      expect(d.installments, 3);
+      expect(d.billingDay, 21);
+    });
+
+    test('crédito sem dizer as vezes: crédito à vista, sem recorrência', () async {
+      final d = await parse({'pagamento': 'credito', 'parcelas': 1});
+      expect(d.paymentMethod, PaymentMethod.credit);
+      expect(d.recurrence, RecurrenceKind.none);
+    });
+
+    test('parcelado é sempre no crédito', () async {
+      final d = await parse({'recorrencia': 'parcelado', 'parcelas': 5});
+      expect(d.paymentMethod, PaymentMethod.credit);
+      expect(d.installments, 5);
+    });
+  });
 }

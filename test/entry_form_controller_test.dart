@@ -161,4 +161,54 @@ void main() {
     expect(r.billingDay, Dates.today().day);
     expect(r.description, 'Transporte');
   });
+
+  test('pagamento: à vista por padrão; crédito em 3x vira parcelado e volta', () async {
+    final c = await controllerFor(
+      EntryDraft(
+        amountCents: 30000,
+        categorySlug: 'transporte',
+        paymentMethod: PaymentMethod.pix,
+        source: EntrySource.voice,
+      ),
+    );
+    expect(c.showPayment, isTrue);
+    expect(c.isCredit, isFalse);
+
+    c.setCredit(true);
+    expect(c.creditTimes, 1);
+    expect(c.draft.recurrence, RecurrenceKind.none);
+
+    c.setCreditTimes(3);
+    expect(c.draft.recurrence, RecurrenceKind.installment);
+    expect(c.installmentPreview, (10000, 10000));
+    expect(c.draft.billingDay, Dates.today().day);
+
+    c.setCredit(false);
+    expect(c.draft.paymentMethod, PaymentMethod.pix); // volta ao que a IA entendeu
+    expect(c.draft.recurrence, RecurrenceKind.none);
+    expect(c.draft.installments, isNull);
+  });
+
+  test('crédito à vista salva um lançamento só, marcado como crédito', () async {
+    final c = await controllerFor(EntryDraft(amountCents: 5000, categorySlug: 'transporte'));
+    c.setCredit(true);
+    expect(await c.confirm(), isTrue);
+    expect(entries.inserted.single.paymentMethod, PaymentMethod.credit);
+    expect(recurrences.inserted, isEmpty);
+  });
+
+  test('assinatura, receita e edição não mostram a linha Pagamento', () async {
+    var c = await controllerFor(
+      EntryDraft(
+        amountCents: 100,
+        categorySlug: 'transporte',
+        recurrence: RecurrenceKind.subscription,
+      ),
+    );
+    expect(c.showPayment, isFalse);
+    c = await controllerFor(EntryDraft(amountCents: 100, type: EntryType.income));
+    expect(c.showPayment, isFalse);
+    c = await controllerFor(EntryDraft(amountCents: 100, editingEntryId: 7));
+    expect(c.showPayment, isFalse);
+  });
 }

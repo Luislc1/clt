@@ -14,7 +14,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - **SQLite local** (`sqflite`). Sem backend, **sem login**, sem Firebase, sem sincronização.
 - **Gemini via REST** com a **chave do próprio usuário** (Google AI Studio), guardada no `flutter_secure_storage`. Modelo editável em Ajustes.
 - **Transcrição no aparelho** com `speech_to_text` (pt-BR). O áudio não é salvo nem enviado.
-- **Confirmação obrigatória num card que sobe de baixo**, só com **valor, categoria e data** ("Os dados estão certos?"). Nada de formulário com vários campos ou abas: o dono pediu explicitamente. O resto vem da IA e é salvo como veio.
+- **Confirmação obrigatória num card que sobe de baixo**, só com **valor, categoria, data e pagamento** (à vista por padrão; crédito em N vezes se a pessoa falar) ("Os dados estão certos?"). Nada de formulário com vários campos ou abas: o dono pediu explicitamente. O resto vem da IA e é salvo como veio.
 - **Assinaturas, contas fixas e parcelados viram recorrência mensal** e são lançados pelo motor de recorrência.
 - Categoria desconhecida vira **Outro** (com o nome sugerido pela IA, se houver).
 - Interface em **pt-BR**, moeda BRL.
@@ -23,7 +23,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - Marca: nome **CLT**, ícone **moeda amarela sobre fundo verde**.
 
 ## Estado do código
-Implementado e verificado: `flutter analyze` sem problemas, 57 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
+Implementado e verificado: `flutter analyze` sem problemas, 66 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Ainda não foi conferido num aparelho (critérios do PRD §7).
 
 ## Comandos
 ```bash

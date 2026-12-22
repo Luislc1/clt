@@ -151,10 +151,14 @@ class _Card extends StatelessWidget {
                       _CategoryRow(controller: c, key: ValueKey('cat-${d.type}')),
                       const _Line(),
                       _DateRow(controller: c),
+                      if (c.showPayment) ...[const _Line(), _PaymentRow(controller: c)],
                     ],
                   ),
                 ),
-                if (d.recurrence.isRecurring) _RecurrenceNote(controller: c),
+                // Parcelado já aparece na linha Pagamento.
+                if (d.recurrence == RecurrenceKind.subscription ||
+                    d.recurrence == RecurrenceKind.fixedBill)
+                  _RecurrenceNote(controller: c),
                 if (c.fromVoice)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -528,7 +532,122 @@ class _DateRow extends StatelessWidget {
   }
 }
 
-/// Uma linha avisando que vira lançamento mensal (a IA entendeu assinatura, conta ou parcela).
+/// À vista (padrão) ou crédito em 1 a 48 vezes. Na voz, vira crédito se a pessoa falar.
+class _PaymentRow extends StatefulWidget {
+  const _PaymentRow({required this.controller});
+  final EntryFormController controller;
+
+  @override
+  State<_PaymentRow> createState() => _PaymentRowState();
+}
+
+class _PaymentRowState extends State<_PaymentRow> {
+  bool _open = false;
+
+  String _summary(EntryFormController c) {
+    if (!c.isCredit) {
+      final m = c.draft.paymentMethod;
+      return m == null || m == PaymentMethod.other ? 'À vista' : 'À vista · ${m.label}';
+    }
+    final preview = c.installmentPreview;
+    if (c.creditTimes == 1 || preview == null) {
+      return c.creditTimes == 1 ? 'Crédito à vista' : 'Crédito em ${c.creditTimes}x';
+    }
+    return 'Crédito em ${c.creditTimes}x de ${Money.format(preview.$1)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final preview = c.installmentPreview;
+    return Column(
+      children: [
+        _Row(
+          label: 'Pagamento',
+          onTap: () => setState(() => _open = !_open),
+          trailingIcon: _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+          child: Text(
+            _summary(c),
+            style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
+            textAlign: TextAlign.right,
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('À vista')),
+                          ButtonSegment(value: true, label: Text('Crédito')),
+                        ],
+                        selected: {c.isCredit},
+                        onSelectionChanged: (v) => c.setCredit(v.first),
+                        showSelectedIcon: false,
+                      ),
+                      if (c.isCredit) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Text('Vezes', style: context.text.bodyS),
+                            const Spacer(),
+                            IconButton.outlined(
+                              tooltip: 'Menos vezes',
+                              onPressed: c.creditTimes > 1
+                                  ? () => c.setCreditTimes(c.creditTimes - 1)
+                                  : null,
+                              icon: const Icon(Icons.remove_rounded),
+                            ),
+                            SizedBox(
+                              width: 56,
+                              child: Text(
+                                '${c.creditTimes}x',
+                                style: AppText.moneyM.copyWith(
+                                  fontSize: 18,
+                                  color: context.palette.textPrimary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            IconButton.outlined(
+                              tooltip: 'Mais vezes',
+                              onPressed: c.creditTimes < 48
+                                  ? () => c.setCreditTimes(c.creditTimes + 1)
+                                  : null,
+                              icon: const Icon(Icons.add_rounded),
+                            ),
+                          ],
+                        ),
+                        if (c.creditTimes > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              preview == null
+                                  ? 'Informe o valor total para ver as parcelas.'
+                                  : '${c.creditTimes}x de ${Money.format(preview.$1)}'
+                                        '${preview.$2 != preview.$1 ? ' (1ª de ${Money.format(preview.$2)})' : ''}'
+                                        ', uma por mês, todo dia ${c.billingDay}.',
+                              style: context.text.bodyS.copyWith(fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma linha avisando que vira lançamento mensal (a IA entendeu assinatura ou conta fixa).
 class _RecurrenceNote extends StatelessWidget {
   const _RecurrenceNote({required this.controller});
   final EntryFormController controller;

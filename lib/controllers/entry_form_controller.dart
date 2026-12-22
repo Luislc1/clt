@@ -91,6 +91,54 @@ class EntryFormController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- pagamento (à vista ou crédito em N vezes) ----------
+  // Forma à vista que a IA entendeu (Pix, débito...), para voltar a ela ao sair do crédito.
+  PaymentMethod? _cashMethod;
+
+  /// A linha Pagamento aparece em despesas novas que não são assinatura nem conta fixa.
+  bool get showPayment =>
+      !isEditing &&
+      draft.type == EntryType.expense &&
+      (draft.recurrence == RecurrenceKind.none || draft.recurrence == RecurrenceKind.installment);
+
+  bool get isCredit => draft.paymentMethod == PaymentMethod.credit;
+
+  /// Vezes no crédito (1 = crédito à vista).
+  int get creditTimes => draft.recurrence == RecurrenceKind.installment ? installments : 1;
+
+  void setCredit(bool credit) {
+    if (credit == isCredit) return;
+    if (credit) {
+      _cashMethod = draft.paymentMethod;
+      draft.paymentMethod = PaymentMethod.credit;
+    } else {
+      draft.paymentMethod = _cashMethod;
+      _clearInstallments();
+    }
+    notifyListeners();
+  }
+
+  /// 1 a 48 vezes. Duas ou mais viram parcelado (uma parcela por mês, RF-06).
+  void setCreditTimes(int times) {
+    final n = times.clamp(1, 48);
+    draft.paymentMethod = PaymentMethod.credit;
+    if (n == 1) {
+      _clearInstallments();
+    } else {
+      draft.recurrence = RecurrenceKind.installment;
+      draft.installments = n;
+      draft.billingDay ??= (draft.date ?? Dates.today()).day;
+    }
+    notifyListeners();
+  }
+
+  void _clearInstallments() {
+    if (draft.recurrence != RecurrenceKind.installment) return;
+    draft.recurrence = RecurrenceKind.none;
+    draft.installments = null;
+    draft.billingDay = null;
+  }
+
   void selectCategory(String slug) {
     if (draft.categorySlug == slug) return;
     draft.categorySlug = slug;

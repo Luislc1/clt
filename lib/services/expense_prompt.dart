@@ -35,13 +35,13 @@ Regras:
 4. lugar: estabelecimento, loja, site, app ou serviço ("Posto Shell", "Amazon", "iFood", "Netflix"). Se não for dito, null.
 5. data: AAAA-MM-DD. Resolva "hoje", "ontem", "anteontem", "sexta passada", "dia 10" a partir da data de hoje. Sem menção, use hoje. "dia 10" sem mês = dia 10 do mês atual, ou do mês anterior se cair no futuro.
 6. canal: "online" se citar site, app, internet, delivery, Amazon, Mercado Livre, Shopee, Shein, iFood, Uber, assinatura digital. Senão "presencial".
-7. pagamento: credito, debito, pix, dinheiro, outro ou nao_informado.
+7. pagamento: o padrão é à vista. Use "credito" só se a frase falar em crédito, cartão de crédito, parcelar ou "em Nx" ("no crédito", "passei no cartão", "parcelei"). Senão: "debito", "pix" ou "dinheiro" se forem ditos, ou "nao_informado".
 8. recorrencia:
    - "assinatura": serviço cobrado todo mês (Netflix, Spotify, Claude, ChatGPT, YouTube Premium, Disney+, iCloud, Google One, Amazon Prime, academia, "por mês", "mensal").
    - "conta_fixa": aluguel, condomínio, internet, plano de celular, luz, água, mensalidade escolar, quando falar que é todo mês.
-   - "parcelado": "em 3x", "em 5 vezes", "parcelei em 10".
-   - "nenhuma": todo o resto.
-9. parcelas: inteiro só quando recorrencia = parcelado; senão null.
+   - "parcelado": compra no crédito dividida em 2 ou mais vezes ("em 3x", "em 5 vezes", "parcelei em 10", "no crédito em 4 vezes").
+   - "nenhuma": todo o resto, inclusive crédito à vista.
+9. parcelas: número de vezes no crédito. 1 se for no crédito sem dizer as vezes ("passei no crédito"). null se não for no crédito.
 10. dia_cobranca: dia do mês (1-31) se citado ("todo dia 5", "vence dia 10"). Se for recorrente e não citado, use o dia da data. Senão null.
 11. categoria: escolha a mais específica. Assinaturas digitais -> "assinaturas". Compras de produtos pela internet -> "compras_online", exceto comida por app -> "alimentacao". Se NÃO der para saber o nicho do gasto com segurança, use "${EntryCategory.otherExpense}" (ou "${EntryCategory.otherIncome}" para receitas) e preencha categoria_outro com um nome curto sugerido ("Hobbies", "Presentes").
 12. confianca: 0 a 1, o quanto você tem certeza do conjunto.

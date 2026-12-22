@@ -241,12 +241,21 @@ class GeminiService {
     if (slug == null || !slugs.contains(slug)) {
       slug = type == EntryType.income ? EntryCategory.otherIncome : EntryCategory.otherExpense;
     }
-    // Receita nunca é recorrente no MVP (assinaturas, contas e parcelas são despesas).
-    final recurrence = type == EntryType.income
+    // Receita nunca é recorrente nem no crédito (assinaturas, contas e parcelas são despesas).
+    var recurrence = type == EntryType.income
         ? RecurrenceKind.none
         : RecurrenceKind.fromAi(j['recorrencia'] as String?);
+    var payment = type == EntryType.income ? null : PaymentMethod.fromAi(j['pagamento'] as String?);
     final installments = (j['parcelas'] as num?)?.toInt();
     final billingDay = (j['dia_cobranca'] as num?)?.toInt();
+
+    // Padrão é à vista. Parcelado é sempre no crédito; crédito em 2x ou mais vira parcelado.
+    if (recurrence == RecurrenceKind.installment) payment = PaymentMethod.credit;
+    if (payment == PaymentMethod.credit &&
+        recurrence == RecurrenceKind.none &&
+        (installments ?? 1) >= 2) {
+      recurrence = RecurrenceKind.installment;
+    }
     final date = Dates.tryParseIso(j['data'] as String?) ?? today;
 
     String? clean(Object? v) {
@@ -265,10 +274,10 @@ class GeminiService {
       categorySlug: slug,
       customCategory: isOther ? clean(j['categoria_outro']) : null,
       channel: Channel.fromAi(j['canal'] as String?),
-      paymentMethod: PaymentMethod.fromAi(j['pagamento'] as String?),
+      paymentMethod: payment,
       recurrence: recurrence,
-      installments: recurrence == RecurrenceKind.installment && installments != null
-          ? installments.clamp(2, 48)
+      installments: recurrence == RecurrenceKind.installment
+          ? (installments ?? 2).clamp(2, 48)
           : null,
       billingDay: recurrence.isRecurring
           ? (billingDay != null && billingDay >= 1 && billingDay <= 31 ? billingDay : date.day)

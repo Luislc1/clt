@@ -1,4 +1,5 @@
 import 'package:clt/core/theme/app_theme.dart';
+import 'package:clt/core/utils/money.dart';
 import 'package:clt/data/repositories/category_repository.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
@@ -163,5 +164,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ChoiceChip, 'Salário'), findsOneWidget);
     expect(tester.widget<FilledButton>(lancar).onPressed, isNull);
+  });
+
+  testWidgets('pagamento: à vista por padrão; trocar para crédito em 2x', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(amountCents: 60000, categorySlug: 'transporte', source: EntrySource.voice),
+      voice: true,
+    );
+    expect(find.text('À vista'), findsOneWidget);
+
+    await tester.tap(find.text('Pagamento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crédito'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crédito à vista'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mais vezes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crédito em 2x de ${Money.format(30000)}'), findsOneWidget);
+    expect(find.text('Valor total'), findsOneWidget);
   });
 }

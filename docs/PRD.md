@@ -76,17 +76,19 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 - O áudio **não é gravado em arquivo nem armazenado**.
 
 ### RF-03 · Confirmação obrigatória (card)
-Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA responde, a própria folha de gravação vira um **card** com o título "Os dados estão certos?" e **só três itens**:
+Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA responde, a própria folha de gravação vira um **card** com o título "Os dados estão certos?" e poucos itens:
 
 | Item | Obrigatório | Como corrige |
 |---|---|---|
 | **Valor** | Sim, > 0 | Toque: vira campo de digitar ali mesmo |
 | **Categoria** | Sim | Toque: abre os chips dentro do card |
 | **Data** | Sim (padrão: hoje) | Toque: calendário. Mostra "Hoje", "Ontem" ou dd/mm/aaaa |
+| **Pagamento** | Padrão: à vista | Só em despesa nova que não é assinatura nem conta fixa. Toque: À vista / Crédito e as vezes (1 a 48). Crédito em 2x ou mais vira parcelado |
 
-- Não há abas nem outros campos. Produto, lugar, canal, pagamento e recorrência vêm da IA e são salvos como vieram. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
-- Se a IA entendeu assinatura, conta fixa ou parcelado, uma linha abaixo dos itens avisa (ex.: "Parcelado: 3x de R$ 150,00, uma por mês").
-- Item que a IA não conseguiu preencher aparece em ouro ("Toque para informar"), e o botão fica desabilitado até os três estarem válidos.
+- Não há abas nem outros campos. Produto, lugar, canal e recorrência vêm da IA e são salvos como vieram. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
+- Na voz, o pagamento é **à vista** a menos que a pessoa fale em crédito ("passei no crédito", "em 3x"). Aí a linha mostra "Crédito em 3x de R$ 150,00".
+- Se a IA entendeu assinatura ou conta fixa, uma linha abaixo dos itens avisa (ex.: "Assinatura: lançada todo dia 5").
+- Item que a IA não conseguiu preencher aparece em ouro ("Toque para informar"), e o botão fica desabilitado até valor, categoria e data estarem válidos.
 - A transcrição aparece embaixo do título, em texto menor.
 - Botões: **Gravar de novo** e **Sim, lançar**. O X fecha sem salvar.
 
@@ -204,7 +206,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 - [ ] Sem chave salva, a primeira tela é Configurar IA. Chave inválida não é salva e mostra erro claro.
 - [ ] Segurar o microfone transcreve em pt-BR em tempo real. Soltar mostra o card de confirmação em até ~3 s.
-- [ ] O card mostra só valor, categoria e data. "Sim, lançar" fica desabilitado só enquanto faltar um desses três.
+- [ ] O card mostra valor, categoria, data e pagamento (à vista por padrão). "Sim, lançar" fica desabilitado só enquanto faltar valor, categoria ou data.
+- [ ] "Comprei um tênis de 600 no crédito em 3x" mostra "Crédito em 3x de R$ 200,00".
 - [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
 - [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
 - [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.
