@@ -82,25 +82,10 @@ class RecurrenceRepository {
         );
 
         for (final o in pending) {
-          final entry = Entry(
-            type: EntryType.expense,
-            amountCents: o.amountCents,
-            description: r.description,
-            place: r.place,
-            date: o.date,
-            categoryId: r.categoryId,
-            customCategory: r.customCategory,
-            channel: r.channel,
-            paymentMethod: r.paymentMethod,
-            recurrenceId: r.id,
-            installmentNumber: o.installmentNumber,
-            refMonth: o.refMonth,
-            source: EntrySource.recurrence,
-          );
           // UNIQUE(recurrence_id, ref_month) + IGNORE: proteção extra contra duplicidade (RN-07).
           final id = await txn.insert(
             'entries',
-            entry.toMap(),
+            _entryFor(r, o).toMap(),
             conflictAlgorithm: ConflictAlgorithm.ignore,
           );
           if (id > 0) created++;
@@ -125,4 +110,46 @@ class RecurrenceRepository {
     });
     return created;
   }
+
+  /// Ids das recorrências que têm lançamento no mês (AAAA-MM). Um mês excluído pela pessoa
+  /// não volta sozinho (RF-09), então "já passou o dia" não quer dizer "foi lançado".
+  Future<Set<int>> launchedIn(String refMonth) async {
+    final rows = await _db.rawQuery(
+      'SELECT DISTINCT recurrence_id FROM entries '
+      'WHERE ref_month = ? AND recurrence_id IS NOT NULL',
+      [refMonth],
+    );
+    return {for (final row in rows) row['recurrence_id'] as int};
+  }
+
+  /// Lança de novo a cobrança deste mês que foi excluída ("Lançar em dezembro").
+  /// Retorna falso se o dia ainda não chegou ou se o mês já está lançado.
+  Future<bool> launchThisMonth(Recurrence r, DateTime today) async {
+    final day = DateTime(today.year, today.month, today.day);
+    final month = Dates.refMonth(day);
+    final o = engine.dueOccurrences(r, day).where((o) => o.refMonth == month).firstOrNull;
+    if (o == null) return false;
+    final id = await _db.insert(
+      'entries',
+      _entryFor(r, o).toMap(),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+    return id > 0;
+  }
+
+  static Entry _entryFor(Recurrence r, Occurrence o) => Entry(
+    type: EntryType.expense,
+    amountCents: o.amountCents,
+    description: r.description,
+    place: r.place,
+    date: o.date,
+    categoryId: r.categoryId,
+    customCategory: r.customCategory,
+    channel: r.channel,
+    paymentMethod: r.paymentMethod,
+    recurrenceId: r.id,
+    installmentNumber: o.installmentNumber,
+    refMonth: o.refMonth,
+    source: EntrySource.recurrence,
+  );
 }

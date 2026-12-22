@@ -25,7 +25,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - Marca: nome **CLT**, ícone **moeda em traço de tinta sobre o amarelo** (escuro: moeda amarela sobre tinta).
 
 ## Estado do código
-Implementado e verificado: `flutter analyze` sem problemas, 121 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Visual comparado com as telas do mídia kit v2 em renderizações de teste. Ainda não foi conferido num aparelho (critérios do PRD §7).
+Implementado e verificado: `flutter analyze` sem problemas, 124 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Visual comparado com as telas do mídia kit v2 em renderizações de teste. Ainda não foi conferido num aparelho (critérios do PRD §7).
 
 ## Comandos
 ```bash

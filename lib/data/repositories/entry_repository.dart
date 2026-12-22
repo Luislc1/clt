@@ -51,6 +51,17 @@ class EntryRepository {
     return rows.map(Entry.fromMap).toList();
   }
 
+  /// O mês tem algum lançamento feito pela pessoa (por voz ou digitado), não só os que o
+  /// motor de recorrência criou. Sem isso, comparar com o mês não faz sentido.
+  Future<bool> hasOwnEntries(DateTime month) async {
+    final (from, to) = _range(month);
+    final rows = await _db.rawQuery(
+      "SELECT 1 FROM entries WHERE date BETWEEN ? AND ? AND source != 'recurrence' LIMIT 1",
+      [from, to],
+    );
+    return rows.isNotEmpty;
+  }
+
   Future<MonthSummary> summary(DateTime month) async {
     final (from, to) = _range(month);
     final rows = await _db.rawQuery(

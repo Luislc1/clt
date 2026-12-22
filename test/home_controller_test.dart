@@ -8,11 +8,18 @@ import 'package:clt/models/entry.dart';
 import 'package:clt/models/enums.dart';
 import 'package:clt/models/recurrence.dart';
 import 'package:clt/models/summary.dart';
+import 'package:clt/services/recurrence_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Entries extends Fake implements EntryRepository {
   /// Saídas do mês anterior ao de hoje (para "Você gastou 25% menos que em novembro").
   int previousExpense = 150000;
+
+  /// O mês anterior tem lançamento feito pela pessoa (não só do motor de recorrência).
+  bool previousOwnEntries = true;
+
+  @override
+  Future<bool> hasOwnEntries(DateTime month) async => previousOwnEntries;
 
   @override
   Future<MonthSummary> summary(DateTime month) async => MonthSummary(
@@ -39,9 +46,18 @@ var _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500, 1000, 500];
 class _Recurrences extends Fake implements RecurrenceRepository {
   int netflixDay = 12;
 
+  /// Ids com lançamento no mês; o Aluguel (id 2) começa com o mês excluído.
+  Set<int> launched = {1};
+
+  @override
+  RecurrenceEngine get engine => const RecurrenceEngine();
+  @override
+  Future<Set<int>> launchedIn(String refMonth) async => launched;
+
   @override
   Future<List<Recurrence>> active() async => [
     Recurrence(
+      id: 1,
       kind: RecurrenceKind.subscription,
       description: 'Netflix',
       amountCents: 5590,
@@ -51,6 +67,7 @@ class _Recurrences extends Fake implements RecurrenceRepository {
       startDate: DateTime(2026, 1, 12),
     ),
     Recurrence(
+      id: 2,
       kind: RecurrenceKind.fixedBill,
       description: 'Aluguel',
       amountCents: 120000,
@@ -149,13 +166,54 @@ void main() {
     expect(home.expenseComparison, isNull);
   });
 
-  test('próxima cobrança: a de hoje vem antes das outras', () async {
+  test('sem comparação quando o mês anterior só tem parcelas lançadas pelo app', () async {
+    final entries = _Entries()
+      ..previousExpense = 18325
+      ..previousOwnEntries = false;
+    final salaries = _Salaries();
+    final home = HomeController(entries, _Recurrences(), salaries, _Reserve());
+    await home.load();
+    expect(home.expenseComparison, isNull); // nada de "392% mais que em novembro"
+
+    // Com o salário de novembro informado, novembro conta como acompanhado.
+    await salaries.set(Dates.addMonths(Dates.today(), -1), 300000);
+    await home.load();
+    expect(home.expenseComparison, isNotNull);
+  });
+
+  test('próxima cobrança: a de hoje já entrou, vale a seguinte', () async {
     final today = Dates.today();
     final recurrences = _Recurrences()..netflixDay = today.day;
     final home = HomeController(_Entries(), recurrences, _Salaries(), _Reserve());
     await home.load();
-    expect(home.nextCharge?.recurrence.description, 'Netflix');
-    expect(home.nextCharge?.date, today);
+    DateTime next(int day) {
+      final d = Dates.billingDate(today.year, today.month, day);
+      return d.isAfter(today) ? d : Dates.billingDate(today.year, today.month + 1, day);
+    }
+
+    final netflix = next(today.day);
+    final aluguel = next(10);
+    expect(home.nextCharge!.date.isAfter(today), isTrue);
+    expect(home.nextCharge!.date, aluguel.isBefore(netflix) ? aluguel : netflix);
+  });
+
+  test('custo fixo com o mês excluído aparece como não lançado', () async {
+    final today = Dates.today();
+    // Os dois já cobraram neste mês (dia 1); só a Netflix tem lançamento.
+    final recurrences = _Recurrences()..netflixDay = 1;
+    final home = HomeController(_Entries(), recurrences, _Salaries(), _Reserve());
+    await home.load();
+    final aluguelDue = today.day >= 10;
+    expect(home.missingFixed.map((r) => r.description), aluguelDue ? ['Aluguel'] : isEmpty);
+
+    recurrences.launched = {1, 2}; // "Lançar em dezembro"
+    await home.load();
+    expect(home.missingFixed, isEmpty);
+
+    // Em outro mês não há aviso: o lançamento de novo só vale para o mês atual.
+    recurrences.launched = {1};
+    await home.previousMonth();
+    expect(home.missingFixed, isEmpty);
   });
 
   test('reserva: meses de custos fixos cobertos e progresso até 6 meses', () async {

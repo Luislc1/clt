@@ -51,8 +51,16 @@ class HomeController extends ChangeNotifier {
   /// Custos fixos ativos (assinaturas, contas fixas e parcelas).
   List<Recurrence> fixedCosts = const [];
 
+  /// Custos fixos cujo dia já chegou neste mês, mas sem lançamento (foi excluído no
+  /// histórico). Eles aparecem em "Custos fixos" e não entram no "Saiu".
+  List<Recurrence> missingFixed = const [];
+
   /// Saídas do mês anterior ao exibido, para a comparação.
   int previousExpenseCents = 0;
+
+  /// A pessoa usou o app no mês anterior (salário ou lançamento próprio). Um mês só com
+  /// parcelas lançadas pelo motor não serve de comparação ("392% mais que em novembro").
+  bool previousMonthTracked = false;
 
   /// Total guardado na reserva de emergência (todos os meses).
   int reserveTotalCents = 0;
@@ -92,23 +100,26 @@ class HomeController extends ChangeNotifier {
   int get spendOtherCents => _spendTail.fold(0, (sum, c) => sum + c.totalCents);
   int get spendOtherCount => _spendTail.length;
 
-  /// Comparação com o mês anterior; nula se um dos dois meses não tem gastos.
+  /// Comparação com o mês anterior; nula se um dos dois meses não tem gastos ou se o
+  /// anterior não foi acompanhado no app.
   ExpenseComparison? get expenseComparison {
     final prev = previousExpenseCents;
     final cur = summary.expenseCents;
-    if (prev <= 0 || cur <= 0) return null;
+    if (!previousMonthTracked || prev <= 0 || cur <= 0) return null;
     final percent = ((cur - prev).abs() * 100 / prev).round();
     if (percent == 0) return null;
     return ExpenseComparison(percent: percent, less: cur < prev);
   }
 
-  /// A cobrança de custo fixo mais próxima a partir de hoje.
+  /// A próxima cobrança de custo fixo depois de hoje (a de hoje já foi lançada na abertura).
   NextCharge? get nextCharge {
     final today = Dates.today();
     NextCharge? best;
     for (final r in fixedCosts) {
       var date = Dates.billingDate(today.year, today.month, r.billingDay);
-      if (date.isBefore(today)) date = Dates.billingDate(today.year, today.month + 1, r.billingDay);
+      if (!date.isAfter(today)) {
+        date = Dates.billingDate(today.year, today.month + 1, r.billingDay);
+      }
       if (date.isBefore(r.startDate)) {
         date = Dates.billingDate(r.startDate.year, r.startDate.month, r.billingDay);
       }
@@ -141,6 +152,7 @@ class HomeController extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     notifyListeners();
+    final previous = Dates.addMonths(month, -1);
     final results = await Future.wait([
       _entries.summary(month),
       _entries.inMonth(month),
@@ -148,8 +160,11 @@ class HomeController extends ChangeNotifier {
       _salaries.of(month),
       _recurrences.active(),
       _reserve.movedInMonth(month),
-      _entries.summary(Dates.addMonths(month, -1)),
+      _entries.summary(previous),
       _reserve.total(),
+      _recurrences.launchedIn(Dates.refMonth(month)),
+      _entries.hasOwnEntries(previous),
+      _salaries.of(previous),
     ]);
     summary = (results[0] as MonthSummary)
         .withSalary(results[3] as int?)
@@ -159,8 +174,22 @@ class HomeController extends ChangeNotifier {
     fixedCosts = results[4] as List<Recurrence>;
     previousExpenseCents = (results[6] as MonthSummary).expenseCents;
     reserveTotalCents = results[7] as int;
+    missingFixed = isCurrentMonth ? _missing(results[8] as Set<int>) : const [];
+    previousMonthTracked = results[9] as bool || results[10] != null;
     loading = false;
     notifyListeners();
+  }
+
+  /// Custos fixos com cobrança devida neste mês e sem lançamento.
+  List<Recurrence> _missing(Set<int> launched) {
+    final today = Dates.today();
+    final thisMonth = Dates.refMonth(today);
+    return [
+      for (final r in fixedCosts)
+        if (!launched.contains(r.id) &&
+            _recurrences.engine.dueOccurrences(r, today).any((o) => o.refMonth == thisMonth))
+          r,
+    ];
   }
 
   /// Salário do mês exibido. Substitui o valor anterior; null remove.

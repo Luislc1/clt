@@ -112,6 +112,7 @@ test/
 ├── category_chart_test.dart
 ├── dismiss_keyboard_test.dart
 ├── transcript_marks_test.dart
+├── recurrences_controller_test.dart
 └── theme_controller_test.dart
 tool/
 └── make_brand.py                 # regera ícones e SVGs da marca
@@ -273,6 +274,8 @@ Cancelar grava `end_date` = último dia do mês atual: deixa de lançar a partir
 
 Editar valor e dia regrava `start_date` como o dia 1 do `firstChargeMonth`, para que trocar o dia não renumere as parcelas.
 
+`RecurrenceRepository.launchedIn(mês)` diz quais recorrências têm lançamento no mês. Custos fixos e a tela inicial usam isso para mostrar "Não lançado" quando o dia já passou e o lançamento foi excluído; `launchThisMonth` lança o mês de novo (`INSERT OR IGNORE`).
+
 Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao primeiro plano (`AppLifecycleState.resumed`), logo depois de criar uma recorrência e depois de editar uma.
 
 ## 6. Contrato com a IA
@@ -392,6 +395,7 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: "Entendi assim" com produto e lugar opcionais, "Falta a categoria", corrigir valor e categoria tocando, parcelado no crédito, cancelar custo fixo, reserva; "Lançar digitando" diz o que falta e Recebi esconde "Como pagou".
 - `test/transcript_marks_test.dart`: valor, parcelas e lugar destacados na frase falada; dicas que acendem.
+- `test/recurrences_controller_test.dart`: "Lançado" só com o lançamento do mês no histórico; mês excluído vira "Não lançado" e pode ser lançado de novo.
 - `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, "Para onde foi" (4 maiores + "Outras", ou todas até 5), comparação com o mês anterior, próxima cobrança e meses de reserva.
 - `test/category_chart_test.dart`: uma barra por categoria + "Outras", ícones e rodapé, tocar seleciona e esmaece, seleção acompanha a categoria quando a ordem muda, rodapé abre a categoria, cor fixa por categoria (não pela posição), cores dos dois temas.
 - `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.

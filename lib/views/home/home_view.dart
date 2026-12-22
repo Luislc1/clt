@@ -546,6 +546,20 @@ class _FixedCostsCard extends StatelessWidget {
     final p = context.palette;
     final tone = p.tone('moradia');
     final next = home.nextCharge;
+    final missing = home.missingFixed.length;
+    // Custo fixo cujo lançamento do mês foi excluído: conta em "Custos fixos", mas não em
+    // "Saiu". Avisa aqui, e em Custos fixos dá para lançar de novo.
+    final (footer, footerColor) = missing > 0
+        ? (
+            missing == 1
+                ? '${home.missingFixed.first.description} não lançado em '
+                      '${Dates.monthName(home.month)}'
+                : '$missing não lançados em ${Dates.monthName(home.month)}',
+            p.alertText,
+          )
+        : next == null
+        ? ('Nenhum ainda', p.textMuted)
+        : ('Próximo: ${next.recurrence.description}, dia ${next.date.day}', tone.icon);
     return _SmallCard(
       icon: Icons.calendar_today_outlined,
       tone: tone,
@@ -568,13 +582,8 @@ class _FixedCostsCard extends StatelessWidget {
         ),
       ),
       footer: Text(
-        next == null
-            ? 'Nenhum ainda'
-            : 'Próximo: ${next.recurrence.description}, dia ${next.date.day}',
-        style: AppText.caption.copyWith(
-          color: next == null ? p.textMuted : tone.icon,
-          fontWeight: FontWeight.w600,
-        ),
+        footer,
+        style: AppText.caption.copyWith(color: footerColor, fontWeight: FontWeight.w600),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),

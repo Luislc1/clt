@@ -378,10 +378,12 @@ class _RecurrenceTile extends StatelessWidget {
     );
   }
 
-  /// "Lançado" / "Lançado hoje" / "dia 15" / "termina em fev.".
+  /// "Lançado" / "Lançado hoje" / "Não lançado" / "dia 15" / "termina em fev.".
   (String, Color) _status(AppPalette p) {
     final r = item.recurrence;
     final d = item.chargeThisMonth;
+    // O lançamento do mês foi excluído: avisa em vez de dizer "Lançado".
+    if (item.missingThisMonth) return ('Não lançado', p.alertText);
     if (r.kind == RecurrenceKind.installment && item.lastMonth != null) {
       final last = item.lastMonth!;
       final now = Dates.today();
@@ -394,7 +396,7 @@ class _RecurrenceTile extends StatelessWidget {
     }
     if (d == null) return ('cancelado', p.textMuted);
     if (d == Dates.today()) return ('Lançado hoje', p.income);
-    if (item.launchedThisMonth) return ('Lançado', p.income);
+    if (item.dueThisMonth) return ('Lançado', p.income);
     return ('dia ${d.day}', p.textSecondary);
   }
 
@@ -407,6 +409,7 @@ class _RecurrenceTile extends StatelessWidget {
   };
 
   Future<void> _actions(BuildContext context, Recurrence r) async {
+    final month = Dates.monthName(Dates.today());
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -421,6 +424,16 @@ class _RecurrenceTile extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: Text(r.description, style: sheet.text.h2),
               ),
+              if (item.missingThisMonth)
+                ListTile(
+                  leading: Icon(Icons.replay_rounded, color: sheet.palette.alertText),
+                  title: Text('Lançar em $month'),
+                  subtitle: Text(
+                    'O lançamento de $month foi excluído e não volta sozinho. '
+                    'Lança ${Money.format(r.amountCents)} de novo.',
+                  ),
+                  onTap: () => Navigator.pop(sheet, 'launch'),
+                ),
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
                 title: const Text('Editar valor e dia'),
@@ -439,11 +452,25 @@ class _RecurrenceTile extends StatelessWidget {
     );
     if (!context.mounted) return;
     switch (choice) {
+      case 'launch':
+        await _launch(context, r, month);
       case 'edit':
         await _edit(context, r);
       case 'cancel':
         await _cancel(context, r);
     }
+  }
+
+  Future<void> _launch(BuildContext context, Recurrence r, String month) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final home = context.read<HomeController>();
+    final ok = await context.read<RecurrencesController>().launchThisMonth(r);
+    await home.load();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok ? '${r.description} lançado em $month' : 'Já estava lançado em $month'),
+      ),
+    );
   }
 
   Future<void> _cancel(BuildContext context, Recurrence r) async {

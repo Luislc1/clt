@@ -129,8 +129,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 ### RF-08 · Tela inicial
 - Cabeçalho: a moeda, "Boa tarde, <nome>" (nome opcional, em Ajustes), o **mês** (toque escolhe outro dos últimos 12) e o **"+"** (Lançar digitando).
-- **Cartão amarelo do saldo**: "Sobrou em dezembro" (ou "Faltou"), o valor grande, a pílula de comparação ("Você gastou 18% menos que em novembro") ou "Informar salário de dezembro", e três mini cartões: **Entrou** (abre o salário), **Saiu** (abre o histórico) e **Guardou** (abre a Reserva).
-- Dois cartões menores: **Custos fixos** (total por mês e "Próximo: Aluguel, dia 10") e **Reserva** (quantos meses de custos fixos ela cobre, com barra até a meta).
+- **Cartão amarelo do saldo**: "Sobrou em dezembro" (ou "Faltou") = o que entrou menos o que já foi lançado e guardado, o valor grande, a pílula de comparação ("Você gastou 18% menos que em novembro", só se o mês anterior teve salário ou lançamento feito pela pessoa) ou "Informar salário de dezembro", e três mini cartões: **Entrou** (abre o salário), **Saiu** (abre o histórico) e **Guardou** (abre a Reserva).
+- Dois cartões menores: **Custos fixos** (total por mês e "Próximo: Aluguel, dia 10", ou o aviso de custo fixo não lançado no mês) e **Reserva** (quantos meses de custos fixos ela cobre, com barra até a meta).
 - **"Para onde foi"** (RF-10): total do mês, barra empilhada com as 4 maiores categorias + "Outras", e a lista com %, valor e cor de cada uma. Toque abre "Gastos por categoria".
 - **Lançamentos** do mês agrupados por dia ("Hoje", "Ontem", "10 de dez.") com o saldo do dia, e "Ver todos".
 - **Barra inferior**: Início, Fixos, microfone (no centro, amarelo), Reserva e Ajustes.
@@ -161,7 +161,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
 - Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.
-- Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
+- Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo sozinho. Em Custos fixos ele aparece como **"Não lançado"** (a tela inicial avisa "Aluguel não lançado em dezembro"), e tocar nele oferece **"Lançar em dezembro"**.
 
 ### RF-10 · Gastos por categoria
 - Na tela inicial, o cartão **"Para onde foi"** (RF-08) resume o mês numa barra empilhada.
