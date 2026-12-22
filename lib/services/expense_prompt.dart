@@ -48,7 +48,8 @@ Regras:
 Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedutíveis pelas regras acima.''';
   }
 
-  /// Schema no formato OpenAPI aceito por `generationConfig.responseSchema`.
+  /// Schema no formato OpenAPI (tipos em maiúsculas) de `generationConfig.responseSchema`.
+  /// Alternativa usada se a API recusar o [jsonSchema].
   static Map<String, Object?> responseSchema(List<EntryCategory> categories) => {
     'type': 'OBJECT',
     'properties': {
@@ -106,4 +107,75 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
       'confianca',
     ],
   };
+
+  /// Campos da resposta, na ordem em que devem vir.
+  static const fields = [
+    'tipo',
+    'valor_total',
+    'produto',
+    'lugar',
+    'data',
+    'categoria',
+    'categoria_outro',
+    'canal',
+    'pagamento',
+    'recorrencia',
+    'parcelas',
+    'dia_cobranca',
+    'confianca',
+  ];
+
+  /// Schema em JSON Schema padrão para `generationConfig.responseJsonSchema` (formato preferido).
+  static Map<String, Object?> jsonSchema(List<EntryCategory> categories) => {
+    'type': 'object',
+    'properties': {
+      'tipo': {
+        'type': 'string',
+        'enum': ['despesa', 'receita'],
+      },
+      'valor_total': {
+        'type': ['number', 'null'],
+        'description': 'Valor em reais. Em parcelado, o total da compra.',
+      },
+      'produto': {
+        'type': ['string', 'null'],
+      },
+      'lugar': {
+        'type': ['string', 'null'],
+      },
+      'data': {
+        'type': ['string', 'null'],
+        'description': 'AAAA-MM-DD',
+      },
+      'categoria': {'type': 'string', 'enum': categories.map((c) => c.slug).toList()},
+      'categoria_outro': {
+        'type': ['string', 'null'],
+      },
+      'canal': {
+        'type': 'string',
+        'enum': ['presencial', 'online'],
+      },
+      'pagamento': {
+        'type': 'string',
+        'enum': ['credito', 'debito', 'pix', 'dinheiro', 'outro', 'nao_informado'],
+      },
+      'recorrencia': {
+        'type': 'string',
+        'enum': ['nenhuma', 'assinatura', 'conta_fixa', 'parcelado'],
+      },
+      'parcelas': {
+        'type': ['integer', 'null'],
+      },
+      'dia_cobranca': {
+        'type': ['integer', 'null'],
+      },
+      'confianca': {'type': 'number'},
+    },
+    'required': fields,
+  };
+
+  /// Acrescentado à instrução quando a API não aceita schema: descreve o JSON esperado.
+  static String plainJsonHint(List<EntryCategory> categories) => '''
+
+Formato da resposta: um único objeto JSON, sem texto antes ou depois e sem markdown, com exatamente as chaves ${fields.join(', ')}. Use null quando não souber. "categoria" deve ser um destes slugs: ${categories.map((c) => c.slug).join(', ')}.''';
 }

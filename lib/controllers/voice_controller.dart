@@ -26,6 +26,9 @@ class VoiceController extends ChangeNotifier {
   VoiceState state = VoiceState.idle;
   String transcript = '';
   String? errorMessage;
+
+  /// Detalhe técnico do erro da IA (código HTTP e mensagem do Google), para diagnóstico.
+  String? errorDetail;
   EntryDraft? draft;
 
   /// Erro de configuração: a View deve oferecer a tela da chave.
@@ -59,6 +62,7 @@ class VoiceController extends ChangeNotifier {
     final session = ++_session;
     state = VoiceState.idle;
     errorMessage = null;
+    errorDetail = null;
     needsApiKey = false;
     needsPermission = false;
     draft = null;
@@ -141,6 +145,7 @@ class VoiceController extends ChangeNotifier {
     state = VoiceState.processing;
     holding = false;
     errorMessage = null;
+    errorDetail = null;
     notifyListeners();
 
     try {
@@ -164,10 +169,13 @@ class VoiceController extends ChangeNotifier {
     } on GeminiException catch (e) {
       if (session != _session) return;
       needsApiKey = e.isAuthError;
-      _setError(e.userMessage);
-    } catch (_) {
+      _setError(e.userMessage, detail: e.detail);
+    } catch (e) {
       if (session != _session) return;
-      _setError('Algo deu errado ao interpretar a fala. Tente de novo ou lance manualmente.');
+      _setError(
+        'Algo deu errado ao interpretar a fala. Tente de novo ou lance manualmente.',
+        detail: e.runtimeType.toString(),
+      );
     }
   }
 
@@ -182,6 +190,7 @@ class VoiceController extends ChangeNotifier {
     state = VoiceState.idle;
     transcript = '';
     errorMessage = null;
+    errorDetail = null;
     draft = null;
     needsApiKey = false;
     needsPermission = false;
@@ -212,10 +221,11 @@ class VoiceController extends ChangeNotifier {
     });
   }
 
-  void _setError(String message) {
+  void _setError(String message, {String? detail}) {
     state = VoiceState.error;
     holding = false;
     errorMessage = message;
+    errorDetail = detail;
     notifyListeners();
   }
 }

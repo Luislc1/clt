@@ -47,7 +47,7 @@ lib/
 ├── services/
 │   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
 │   ├── gemini_service.dart       # REST generateContent com saída JSON
-│   ├── expense_prompt.dart       # instrução de sistema + responseSchema
+│   ├── expense_prompt.dart       # instrução de sistema + schemas (JSON Schema e OpenAPI)
 │   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
 │   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
 ├── controllers/
@@ -208,8 +208,14 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 - Header: `x-goog-api-key: <chave do usuário>` (nunca na URL).
 - Modelo padrão: `gemini-3.5-flash-lite` (rápido e barato). Editável em Ajustes, porque os nomes mudam. Confira os disponíveis em ai.google.dev/gemini-api/docs/models.
 - Teste da chave: `GET https://generativelanguage.googleapis.com/v1beta/models` com o mesmo header.
-- Saída estruturada: `generationConfig.responseMimeType = "application/json"` + `responseSchema`.
-- `temperature: 0.1`. Timeout: 20 s.
+- Saída estruturada: `generationConfig.responseMimeType = "application/json"` + um schema. Os formatos são tentados nesta ordem, e o que funcionar fica lembrado para as próximas falas (`GeminiOutputMode`):
+  1. `responseJsonSchema` com JSON Schema padrão (`"type": ["string", "null"]` para campos opcionais);
+  2. `responseSchema` no formato OpenAPI (tipos em maiúsculas, `nullable`), se o 1º voltar HTTP 400;
+  3. sem schema, com o formato descrito na instrução (`ExpensePrompt.plainJsonHint`), se o 2º também voltar 400. A validação do app (RN-10) garante o resultado.
+- **Sem `temperature`**: o parâmetro foi depreciado nos modelos Gemini 3.x.
+- Partes de raciocínio (`"thought": true`) são ignoradas; o JSON é extraído mesmo com cercas de markdown.
+- HTTP 500/502/503/504: repete uma vez depois de 0,8 s.
+- Timeout: 20 s por chamada.
 
 ### Campos da resposta
 
@@ -235,12 +241,16 @@ O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN
 
 | HTTP / caso | Mensagem ao usuário |
 |---|---|
-| 400 com "API key not valid" / 401 / 403 | "Chave da API inválida. Confira em Ajustes." |
+| 400 com "API key" / 401 / 403 | "Chave da API inválida ou sem permissão. Confira em Ajustes." |
+| 400 nos três formatos | "A IA recusou o pedido. Tente de novo ou lance manualmente." |
 | 404 | "Modelo indisponível. Troque o modelo em Ajustes." |
 | 429 | "Limite de uso da API atingido. Tente mais tarde ou lance manualmente." |
-| 5xx / sem rede | "Não foi possível falar com a IA. Tente de novo ou lance manualmente." |
+| 5xx (depois de repetir) | "A IA está instável agora. Tente de novo em instantes ou lance manualmente." |
+| Sem rede / falha de conexão | "Sem conexão com a internet…" / "Não foi possível falar com a IA…" |
 | Timeout | "A IA demorou para responder. Tente de novo ou lance manualmente." |
-| JSON inválido | "Não entendi esse gasto. Tente falar de outro jeito." |
+| JSON inválido / sem candidatos | "Não entendi esse gasto…" / "A IA não respondeu a esse pedido…" |
+
+Todo erro leva um **detalhe técnico** (`GeminiException.detail`, ex.: `HTTP 400 INVALID_ARGUMENT: …`), mostrado em letra pequena na folha de gravação e no teste da chave para diagnóstico. A chave é substituída por `•••` se aparecer em qualquer texto de erro.
 
 ## 7. Voz e permissões
 
@@ -272,5 +282,5 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/money_test.dart`: conversão de texto e número para centavos, formatação BRL, divisão de parcelas.
 - `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
 - `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
-- `test/gemini_service_test.dart`: chave só no header, validação da resposta (RN-10), parcelado, receita, erros HTTP em português e sem a chave.
+- `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
 - Rodar: `flutter test`.

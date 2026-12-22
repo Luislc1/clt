@@ -56,7 +56,7 @@ class SettingsController extends ChangeNotifier {
       await load();
       return true;
     } on GeminiException catch (e) {
-      errorMessage = e.userMessage;
+      errorMessage = e.detail == null ? e.userMessage : '${e.userMessage}\n${e.detail}';
       return false;
     } finally {
       saving = false;

@@ -13,24 +13,51 @@ import 'expense_prompt.dart';
 
 /// Erro com mensagem pronta para o usuário (docs/ARQUITETURA.md §6). Nunca contém a chave.
 class GeminiException implements Exception {
-  const GeminiException(this.userMessage, {this.statusCode, this.isAuthError = false});
+  const GeminiException(this.userMessage, {this.statusCode, this.isAuthError = false, this.detail});
+
   final String userMessage;
   final int? statusCode;
 
   /// Chave inválida ou sem permissão: a View deve levar o usuário à tela da chave.
   final bool isAuthError;
+
+  /// Detalhe técnico para diagnóstico (código HTTP e mensagem do Google), sem a chave.
+  final String? detail;
+
   @override
   String toString() => 'GeminiException($statusCode): $userMessage';
 }
 
+/// Formatos de saída estruturada, tentados nesta ordem. Se a API recusar um com HTTP 400,
+/// o serviço tenta o próximo e passa a usar o que funcionou.
+enum GeminiOutputMode {
+  /// `responseJsonSchema` com JSON Schema padrão (formato atual da API).
+  jsonSchema,
+
+  /// `responseSchema` no formato OpenAPI (formato antigo).
+  openApiSchema,
+
+  /// Só `responseMimeType: application/json`; o formato vai descrito na instrução.
+  plainJson,
+}
+
 /// Chamada REST ao Gemini com a chave do próprio usuário (header, nunca na URL).
 class GeminiService {
-  GeminiService({http.Client? client}) : _client = client ?? http.Client();
+  GeminiService({http.Client? client, this.retryDelay = const Duration(milliseconds: 800)})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
+  /// Espera antes de repetir uma chamada que falhou com 5xx (IA sobrecarregada).
+  final Duration retryDelay;
+
   static const _base = 'https://generativelanguage.googleapis.com/v1beta';
   static const _timeout = Duration(seconds: 20);
+
+  GeminiOutputMode? _workingMode;
+
+  /// Formato que a API aceitou na última chamada bem-sucedida.
+  GeminiOutputMode? get workingMode => _workingMode;
 
   Map<String, String> _headers(String apiKey) => {
     'Content-Type': 'application/json',
@@ -41,8 +68,9 @@ class GeminiService {
   Future<void> testKey(String apiKey) async {
     final res = await _send(
       () => _client.get(Uri.parse('$_base/models?pageSize=1'), headers: _headers(apiKey)),
+      apiKey,
     );
-    _throwIfError(res);
+    _throwIfError(res, apiKey);
   }
 
   /// Transforma a frase transcrita num rascunho validado (RN-10).
@@ -53,10 +81,41 @@ class GeminiService {
     required DateTime today,
     required List<EntryCategory> categories,
   }) async {
-    final body = jsonEncode({
+    final modelId = model.trim().replaceFirst(RegExp(r'^models/'), '');
+    final uri = Uri.parse('$_base/models/$modelId:generateContent');
+    final modes = GeminiOutputMode.values.sublist(_workingMode?.index ?? 0);
+
+    GeminiException? rejected;
+    for (final mode in modes) {
+      final body = jsonEncode(
+        _requestBody(mode, transcript: transcript, today: today, categories: categories),
+      );
+      final res = await _postWithRetry(uri, apiKey, body);
+      if (res.statusCode == 400 && !_isAuthError(res)) {
+        // Formato recusado (ex.: campo de schema não suportado): tenta o próximo.
+        rejected = _errorFor(res, apiKey);
+        continue;
+      }
+      _throwIfError(res, apiKey);
+      final json = _decodeJson(res);
+      _workingMode = mode;
+      return _toDraft(json, transcript: transcript, today: today, categories: categories);
+    }
+    throw rejected!;
+  }
+
+  Map<String, Object?> _requestBody(
+    GeminiOutputMode mode, {
+    required String transcript,
+    required DateTime today,
+    required List<EntryCategory> categories,
+  }) {
+    var instruction = ExpensePrompt.systemInstruction(today: today, categories: categories);
+    if (mode == GeminiOutputMode.plainJson) instruction += ExpensePrompt.plainJsonHint(categories);
+    return {
       'systemInstruction': {
         'parts': [
-          {'text': ExpensePrompt.systemInstruction(today: today, categories: categories)},
+          {'text': instruction},
         ],
       },
       'contents': [
@@ -67,34 +126,74 @@ class GeminiService {
           ],
         },
       ],
+      // Sem `temperature`: depreciado nos modelos Gemini 3.x.
       'generationConfig': {
-        'temperature': 0.1,
         'responseMimeType': 'application/json',
-        'responseSchema': ExpensePrompt.responseSchema(categories),
+        if (mode == GeminiOutputMode.jsonSchema)
+          'responseJsonSchema': ExpensePrompt.jsonSchema(categories),
+        if (mode == GeminiOutputMode.openApiSchema)
+          'responseSchema': ExpensePrompt.responseSchema(categories),
       },
-    });
+    };
+  }
 
-    final res = await _send(
-      () => _client.post(
-        Uri.parse('$_base/models/$model:generateContent'),
-        headers: _headers(apiKey),
-        body: body,
-      ),
-    );
-    _throwIfError(res);
+  Future<http.Response> _postWithRetry(Uri uri, String apiKey, String body) async {
+    Future<http.Response> post() =>
+        _send(() => _client.post(uri, headers: _headers(apiKey), body: body), apiKey);
+    final res = await post();
+    if (!_isTransient(res.statusCode)) return res;
+    await Future<void>.delayed(retryDelay);
+    return post();
+  }
 
-    final Map<String, Object?> json;
+  static bool _isTransient(int code) => code == 500 || code == 502 || code == 503 || code == 504;
+
+  /// Lê o texto da resposta (ignorando partes de raciocínio) e extrai o objeto JSON.
+  Map<String, Object?> _decodeJson(http.Response res) {
+    const notUnderstood = 'Não entendi esse gasto. Tente falar de outro jeito.';
+    final Object? decoded;
     try {
-      final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, Object?>;
-      final candidates = decoded['candidates'] as List?;
-      final parts = ((candidates?.first as Map?)?['content'] as Map?)?['parts'] as List?;
-      final text = (parts?.first as Map?)?['text'] as String?;
-      if (text == null) throw const FormatException('sem texto');
-      json = jsonDecode(text) as Map<String, Object?>;
+      decoded = jsonDecode(utf8.decode(res.bodyBytes));
     } catch (_) {
-      throw const GeminiException('Não entendi esse gasto. Tente falar de outro jeito.');
+      throw const GeminiException(notUnderstood, detail: 'Resposta da API não é JSON');
     }
-    return _toDraft(json, transcript: transcript, today: today, categories: categories);
+    if (decoded is! Map) {
+      throw const GeminiException(notUnderstood, detail: 'Resposta da API inesperada');
+    }
+    final candidates = decoded['candidates'];
+    if (candidates is! List || candidates.isEmpty) {
+      final block = (decoded['promptFeedback'] as Map?)?['blockReason'];
+      throw GeminiException(
+        'A IA não respondeu a esse pedido. Tente falar de outro jeito.',
+        detail: block == null ? 'Resposta sem candidatos' : 'Bloqueado: $block',
+      );
+    }
+    final candidate = candidates.first as Map;
+    final parts = (candidate['content'] as Map?)?['parts'];
+    final text = (parts is List ? parts : const [])
+        .whereType<Map>()
+        .where((p) => p['thought'] != true)
+        .map((p) => p['text'])
+        .whereType<String>()
+        .join();
+    final json = extractJsonObject(text);
+    if (json == null) {
+      throw GeminiException(notUnderstood, detail: 'finishReason: ${candidate['finishReason']}');
+    }
+    return json;
+  }
+
+  /// Extrai o primeiro objeto JSON de um texto (aceita cercas de markdown em volta).
+  static Map<String, Object?>? extractJsonObject(String text) {
+    final start = text.indexOf('{');
+    final end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    try {
+      final value = jsonDecode(text.substring(start, end + 1));
+      return value is Map<String, Object?> ? value : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   EntryDraft _toDraft(
@@ -147,45 +246,80 @@ class GeminiService {
     );
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
+  Future<http.Response> _send(Future<http.Response> Function() call, String apiKey) async {
     try {
       return await call().timeout(_timeout);
     } on TimeoutException {
       throw const GeminiException(
         'A IA demorou para responder. Tente de novo ou lance manualmente.',
+        detail: 'Tempo esgotado (20 s)',
       );
-    } on SocketException {
-      throw const GeminiException('Sem conexão com a internet. Lance manualmente.');
-    } on http.ClientException {
-      throw const GeminiException(
+    } on SocketException catch (e) {
+      throw GeminiException(
+        'Sem conexão com a internet. Lance manualmente.',
+        detail: _sanitize(e.message, apiKey),
+      );
+    } on http.ClientException catch (e) {
+      throw GeminiException(
         'Não foi possível falar com a IA. Tente de novo ou lance manualmente.',
+        detail: _sanitize(e.message, apiKey),
       );
     }
   }
 
-  void _throwIfError(http.Response res) {
+  static bool _isAuthError(http.Response res) {
     final code = res.statusCode;
-    if (code >= 200 && code < 300) return;
-    final body = res.body.toLowerCase();
-    if (code == 401 || code == 403 || (code == 400 && body.contains('api key'))) {
-      throw GeminiException(
-        'Chave da API inválida. Confira em Ajustes.',
+    return code == 401 ||
+        code == 403 ||
+        (code == 400 && res.body.toLowerCase().contains('api key'));
+  }
+
+  void _throwIfError(http.Response res, String apiKey) {
+    if (res.statusCode >= 200 && res.statusCode < 300) return;
+    throw _errorFor(res, apiKey);
+  }
+
+  GeminiException _errorFor(http.Response res, String apiKey) {
+    final code = res.statusCode;
+    final detail = _detailOf(res, apiKey);
+    if (_isAuthError(res)) {
+      return GeminiException(
+        'Chave da API inválida ou sem permissão. Confira em Ajustes.',
         statusCode: code,
         isAuthError: true,
+        detail: detail,
       );
     }
-    if (code == 404) {
-      throw GeminiException('Modelo indisponível. Troque o modelo em Ajustes.', statusCode: code);
-    }
-    if (code == 429) {
-      throw GeminiException(
-        'Limite de uso da API atingido. Tente mais tarde ou lance manualmente.',
-        statusCode: code,
-      );
-    }
-    throw GeminiException(
-      'Não foi possível falar com a IA. Tente de novo ou lance manualmente.',
-      statusCode: code,
-    );
+    final message = switch (code) {
+      404 => 'Modelo indisponível. Troque o modelo em Ajustes.',
+      429 => 'Limite de uso da API atingido. Tente mais tarde ou lance manualmente.',
+      400 => 'A IA recusou o pedido. Tente de novo ou lance manualmente.',
+      >= 500 => 'A IA está instável agora. Tente de novo em instantes ou lance manualmente.',
+      _ => 'Não foi possível falar com a IA. Tente de novo ou lance manualmente.',
+    };
+    return GeminiException(message, statusCode: code, detail: detail);
   }
+
+  /// `HTTP 400 INVALID_ARGUMENT: mensagem do Google`, sem a chave e com tamanho limitado.
+  static String _detailOf(http.Response res, String apiKey) {
+    String? status;
+    String? message;
+    try {
+      final error = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['error'] as Map?;
+      status = error?['status'] as String?;
+      message = error?['message'] as String?;
+    } catch (_) {
+      final raw = utf8.decode(res.bodyBytes, allowMalformed: true).trim();
+      message = raw.isEmpty ? null : raw;
+    }
+    final text = [
+      'HTTP ${res.statusCode}${status == null ? '' : ' $status'}',
+      if (message != null && message.isNotEmpty) message,
+    ].join(': ');
+    final clean = _sanitize(text, apiKey).replaceAll(RegExp(r'\s+'), ' ');
+    return clean.length > 300 ? '${clean.substring(0, 300)}…' : clean;
+  }
+
+  static String _sanitize(String text, String apiKey) =>
+      apiKey.isEmpty ? text : text.replaceAll(apiKey, '•••');
 }

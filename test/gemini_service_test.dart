@@ -120,7 +120,11 @@ void main() {
     expect(sent.url.toString(), isNot(contains(_key)));
     expect(sent.url.path, endsWith('/models/modelo-teste:generateContent'));
     final body = jsonDecode(sent.body) as Map<String, Object?>;
-    expect((body['generationConfig'] as Map)['responseMimeType'], 'application/json');
+    final config = body['generationConfig'] as Map;
+    expect(config['responseMimeType'], 'application/json');
+    expect(config.containsKey('responseJsonSchema'), isTrue);
+    expect(config.containsKey('temperature'), isFalse); // depreciado no Gemini 3.x
+    expect(service.workingMode, GeminiOutputMode.jsonSchema);
 
     expect(draft.type, EntryType.expense);
     expect(draft.amountCents, 4500);
@@ -214,7 +218,10 @@ void main() {
 
   group('erros viram mensagens em português sem a chave', () {
     Future<GeminiException> errorFor(int status, [String body = '{}']) async {
-      final service = GeminiService(client: MockClient((_) async => http.Response(body, status)));
+      final service = GeminiService(
+        client: MockClient((_) async => http.Response(body, status)),
+        retryDelay: Duration.zero,
+      );
       final result = await _parse(service);
       expect(result, isA<GeminiException>());
       final e = result as GeminiException;
@@ -235,8 +242,26 @@ void main() {
     test('cota', () async {
       expect((await errorFor(429)).userMessage, contains('Limite de uso'));
     });
-    test('servidor', () async {
-      expect((await errorFor(503)).userMessage, contains('Não foi possível falar com a IA'));
+    test('servidor instável', () async {
+      final e = await errorFor(
+        503,
+        '{"error":{"code":503,"status":"UNAVAILABLE","message":"The model is overloaded."}}',
+      );
+      expect(e.userMessage, contains('A IA está instável'));
+      expect(e.detail, 'HTTP 503 UNAVAILABLE: The model is overloaded.');
+    });
+    test('400 em todos os formatos', () async {
+      final e = await errorFor(
+        400,
+        '{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Bad schema"}}',
+      );
+      expect(e.userMessage, contains('A IA recusou o pedido'));
+      expect(e.detail, 'HTTP 400 INVALID_ARGUMENT: Bad schema');
+    });
+    test('a chave nunca aparece no detalhe', () async {
+      final e = await errorFor(500, '{"error":{"message":"falhou com a chave $_key"}}');
+      expect(e.detail, isNot(contains(_key)));
+      expect(e.detail, contains('•••'));
     });
   });
 
@@ -275,5 +300,120 @@ void main() {
     expect(sent.method, 'GET');
     expect(sent.headers['x-goog-api-key'], _key);
     expect(sent.url.toString(), isNot(contains(_key)));
+  });
+
+  group('formatos alternativos quando a API recusa o schema', () {
+    final ok = {
+      'tipo': 'despesa',
+      'valor_total': 110,
+      'produto': 'Assinatura do Claude',
+      'lugar': 'Claude',
+      'data': '2026-12-21',
+      'categoria': 'assinaturas',
+      'canal': 'online',
+      'pagamento': 'credito',
+      'recorrencia': 'assinatura',
+      'dia_cobranca': 5,
+      'confianca': 0.9,
+    };
+    http.Response rejected() => http.Response(
+      '{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Unknown name responseJsonSchema"}}',
+      400,
+    );
+
+    test('cai para responseSchema e lembra o formato que funcionou', () async {
+      final configs = <Map>[];
+      final service = GeminiService(
+        retryDelay: Duration.zero,
+        client: MockClient((req) async {
+          final config = (jsonDecode(req.body) as Map)['generationConfig'] as Map;
+          configs.add(config);
+          return config.containsKey('responseJsonSchema') ? rejected() : _gemini(ok);
+        }),
+      );
+
+      final d = await _parse(service) as EntryDraft;
+      expect(d.recurrence, RecurrenceKind.subscription);
+      expect(d.billingDay, 5);
+      expect(configs.length, 2);
+      expect(configs[1].containsKey('responseSchema'), isTrue);
+      expect(service.workingMode, GeminiOutputMode.openApiSchema);
+
+      await _parse(service);
+      expect(configs.length, 3); // a 2ª fala já vai direto no formato aceito
+      expect(configs[2].containsKey('responseSchema'), isTrue);
+    });
+
+    test('sem schema nenhum, aceita JSON com cercas de markdown', () async {
+      final bodies = <Map>[];
+      final service = GeminiService(
+        retryDelay: Duration.zero,
+        client: MockClient((req) async {
+          final body = jsonDecode(req.body) as Map;
+          bodies.add(body);
+          final config = body['generationConfig'] as Map;
+          if (config.containsKey('responseJsonSchema') || config.containsKey('responseSchema')) {
+            return rejected();
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {'text': 'pensando...', 'thought': true},
+                        {'text': '```json\n${jsonEncode(ok)}\n```'},
+                      ],
+                    },
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final d = await _parse(service) as EntryDraft;
+      expect(d.amountCents, 11000);
+      expect(service.workingMode, GeminiOutputMode.plainJson);
+      final instruction =
+          (((bodies.last['systemInstruction'] as Map)['parts'] as List).first as Map)['text']
+              as String;
+      expect(instruction, contains('exatamente as chaves'));
+    });
+  });
+
+  test('repete uma vez quando a IA está sobrecarregada', () async {
+    var calls = 0;
+    final service = GeminiService(
+      retryDelay: Duration.zero,
+      client: MockClient((_) async {
+        calls++;
+        if (calls == 1) return http.Response('{"error":{"code":503}}', 503);
+        return _gemini({
+          'tipo': 'despesa',
+          'valor_total': 10,
+          'produto': 'Café',
+          'lugar': 'Padaria',
+          'data': '2026-12-21',
+          'categoria': 'alimentacao',
+          'canal': 'presencial',
+          'pagamento': 'pix',
+          'recorrencia': 'nenhuma',
+          'confianca': 0.9,
+        });
+      }),
+    );
+    final d = await _parse(service) as EntryDraft;
+    expect(calls, 2);
+    expect(d.amountCents, 1000);
+  });
+
+  test('extractJsonObject', () {
+    expect(GeminiService.extractJsonObject('```json\n{"a": 1}\n```'), {'a': 1});
+    expect(GeminiService.extractJsonObject('sem json'), isNull);
+    expect(GeminiService.extractJsonObject('{quebrado'), isNull);
   });
 }

@@ -83,6 +83,7 @@ class _ApiKeyViewState extends State<ApiKeyView> {
               decoration: InputDecoration(
                 labelText: 'Chave da API',
                 errorText: s.errorMessage,
+                errorMaxLines: 6,
                 suffixIcon: IconButton(
                   tooltip: _obscure ? 'Mostrar chave' : 'Ocultar chave',
                   icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded),

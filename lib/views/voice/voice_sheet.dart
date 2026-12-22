@@ -78,6 +78,14 @@ class _VoiceSheetState extends State<VoiceSheet> {
                   style: AppText.bodyM.copyWith(color: AppColors.expense),
                   textAlign: TextAlign.center,
                 ),
+                if (v.errorDetail != null) ...[
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    'Detalhe técnico: ${v.errorDetail}',
+                    style: AppText.bodyS.copyWith(fontSize: 12, color: AppColors.textMuted),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
               const SizedBox(height: 24),
               ..._actions(context, v),
