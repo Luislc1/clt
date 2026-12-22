@@ -1,27 +1,30 @@
 <p align="center">
-  <img src="assets/brand/app_icon.png" width="112" alt="Ícone do CLT: moeda amarela sobre fundo verde">
+  <img src="assets/brand/app_icon.png" width="112" alt="Ícone do CLT: moeda com cifrão em traço escuro sobre fundo amarelo">
 </p>
 
 # CLT
 
-Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, a IA (Gemini, OpenAI ou Claude, com a sua chave) entende e você confirma.
+Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, a IA (Gemini, OpenAI ou Claude, com a sua chave) entende e você confirma. Falou, tá anotado.
 
-- **Fale e confirme**: segure o microfone, diga "Almocei no Restaurante da Maria, 32 reais, no Pix" e confira os campos antes de salvar.
+- **Fale e confirme**: segure o microfone, diga "Almocei no Restaurante da Maria, 32 reais, no Pix" e confira em "Entendi assim" antes de salvar.
 - **Assinaturas, contas fixas e parcelas** viram custo mensal e são lançadas sozinhas todo mês.
-- **Tudo no aparelho**: SQLite local, sem login, sem servidor. A IA usa a sua própria chave do Google AI Studio, e só o texto da fala é enviado.
+- **Tudo no aparelho**: SQLite local, sem login, sem servidor. A IA usa a sua própria chave, e só o texto da fala é enviado.
 - **Lançamento manual** funciona sem chave e sem internet.
 
 ## Telas
 
+O visual segue o mídia kit v2 (`assets/CLT — UX e mídia kit v2-png/`), com tema claro e escuro "black piano".
+
 | Tela | O que faz |
 |---|---|
-| Início | Saldo do mês, salário, custos fixos e saídas, gráfico de gastos por categoria (barras coloridas com ícone), últimos lançamentos e o botão de voz |
-| Gravação | Transcrição em tempo real; segurar para falar ou tocar para parar |
-| Confirmação | Card que sobe de baixo: valor, categoria, data e pagamento (à vista ou crédito em N vezes) |
-| Histórico | Lançamentos do mês agrupados por dia, com filtro por categoria, edição e exclusão |
-| Gastos por categoria | Todas as barras e a lista com valor e % de cada categoria |
-| Fixos do mês | Assinaturas, contas fixas e parcelas ativas, com total comprometido, edição e cancelamento |
-| Ajustes | IA (Gemini, OpenAI ou compatível, Claude), chave de cada uma (só os 4 últimos caracteres visíveis), modelo e prompt do agente |
+| Início | Quanto sobrou no mês (com Entrou, Saiu e Guardou), custos fixos, reserva, "Para onde foi" e os lançamentos por dia |
+| Gravando | Tela escura com a frase em tempo real, a onda da voz e as dicas; segure para falar, solte para enviar, arraste para cancelar |
+| Entendi assim | O que a IA entendeu: valor, produto e lugar (opcionais), categoria, data e pagamento |
+| Lançar digitando | Gastei/Recebi, valor, o que foi, onde, categoria, quando e como pagou (à vista, parcelado ou todo mês) |
+| Custos fixos | Total comprometido, calendário de cobranças, contas, assinaturas e parcelas |
+| Reserva | Reserva de emergência, meses cobertos, meta de 6 meses, guardar e retirar |
+| Lançamentos / Gastos por categoria | Histórico do mês com filtro, e o gráfico de barras com todas as categorias |
+| Ajustes | Nome, tema, IA (Gemini, OpenAI ou compatível, Claude), chave, modelo e prompt do agente |
 
 ## Começo rápido
 

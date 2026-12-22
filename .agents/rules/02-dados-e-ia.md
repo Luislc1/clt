@@ -20,7 +20,7 @@ trigger: always_on
 - Só o texto transcrito é enviado. Nada de áudio.
 
 ## Confirmação e recorrência
-- Nada que veio da IA é salvo sem passar pelo card `ConfirmEntrySheet` e pelo botão "Sim, lançar" (RN-09).
+- Nada que veio da IA é salvo sem passar pelo "Entendi assim" (`ConfirmEntrySheet`) e pelo botão "Confirmar" (RN-09).
 - Assinatura, conta fixa e parcelado criam um registro em `recurrences`; os lançamentos mensais são gerados só pelo `RecurrenceRepository.materializeDue`, que é idempotente: lança só meses depois de `last_ref_month` (assim um lançamento excluído não volta), com `UNIQUE(recurrence_id, ref_month)` + `INSERT OR IGNORE` como proteção extra.
 - Cancelar grava `end_date` = último dia do mês atual (para a partir do mês seguinte). Editar valor/dia usa `updateAmountAndDay`, que ancora `start_date` em `firstChargeMonth` para não renumerar parcelas.
 - O motor roda na abertura do app, ao voltar do segundo plano e depois de criar ou editar uma recorrência.

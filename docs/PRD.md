@@ -3,7 +3,7 @@
 | Item | Valor |
 |---|---|
 | Produto | CLT (app Flutter, uso pessoal) |
-| Versão do documento | 1.1 — dezembro de 2026 |
+| Versão do documento | 1.2 — dezembro de 2026 (identidade do mídia kit v2) |
 | Dono | Luis |
 | Plataformas | Android e iOS |
 | Distribuição | Não será publicado nas lojas. Instalação direta no aparelho do dono. |
@@ -12,7 +12,7 @@
 
 ## 1. Visão geral
 
-O CLT é um app de controle financeiro pessoal em que o usuário **fala o gasto** e o app transforma a fala num lançamento estruturado. Antes de salvar, um card sobe de baixo perguntando se **valor, categoria e data** estão certos, e o usuário confirma com um toque.
+O CLT é um app de controle financeiro pessoal em que o usuário **fala o gasto** e o app transforma a fala num lançamento estruturado. Antes de salvar, a tela **"Entendi assim"** mostra o que a IA entendeu (valor, categoria e data, mais produto e lugar quando vierem) e o usuário confirma com um toque.
 
 ### 1.1 Problema
 Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixando de registrar gastos pequenos. Assinaturas e compras parceladas no cartão ficam "esquecidas" porque se repetem por vários meses sem ninguém lançar.
@@ -68,29 +68,30 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 - A tela mostra o aviso de privacidade do serviço escolhido (ex.: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado). Só o texto transcrito é enviado, nunca o áudio.
 
 ### RF-02 · Lançamento por voz
-- Botão de microfone grande na tela inicial. **Segurar para falar, soltar para enviar.** Um toque curto abre a gravação em modo "toque para parar".
+- Microfone no centro da barra inferior (amarelo parado, vermelho gravando). **Segurar para falar, soltar para enviar, arrastar para a esquerda para cancelar.** Um toque curto grava em modo "toque para enviar".
+- Gravando, a tela escura **Ouvindo** mostra o tempo ("Ouvindo · 0:06"), a frase em tempo real (valores e parcelas em amarelo, lugar em azul), a onda da voz, as dicas **Quanto · Onde · Quando · Parcelas ou mensal** (acendem quando a frase já tem cada uma) e o atalho **"Digitar em vez de falar"**.
 - A transcrição usa `speech_to_text` (reconhecimento do próprio sistema), em pt-BR, com texto parcial aparecendo em tempo real.
 - Ao soltar, o texto final vai à IA escolhida junto com a data de hoje, a lista de categorias e os custos fixos ativos.
-- Enquanto a IA responde, aparece um estado de "Entendendo…" com a transcrição visível.
+- Enquanto a IA responde, a pílula vira "Entendendo" e o microfone mostra três pontos, com a transcrição visível.
 - Se o usuário não falar nada ou a transcrição vier vazia, o app avisa e não chama a IA.
 - O áudio **não é gravado em arquivo nem armazenado**.
 
-### RF-03 · Confirmação obrigatória (card)
-Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA responde, a própria folha de gravação vira um **card** com o título "Os dados estão certos?" e poucos itens:
+### RF-03 · Confirmação obrigatória ("Entendi assim")
+Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA responde, a tela de gravação vira **"Entendi assim"**: no alto, o balão **"Você disse"** com a frase; embaixo, uma folha com o valor grande (despesa em laranja, receita em verde) e uma linha por item:
 
 | Item | Obrigatório | Como corrige |
 |---|---|---|
 | **Valor** | Sim, > 0 | Toque: vira campo de digitar ali mesmo |
-| **Categoria** | Sim | Toque: abre os chips dentro do card |
-| **Data** | Sim (padrão: hoje) | Toque: calendário. Mostra "Hoje", "Ontem" ou dd/mm/aaaa |
-| **Pagamento** | Padrão: à vista | Só em despesa nova que não é assinatura nem conta fixa. Toque: À vista / Crédito e as vezes (1 a 48). Crédito em 2x ou mais vira parcelado |
+| **Produto** | Não ("Opcional") | Toque: edita ali mesmo |
+| **Lugar** | Não ("Opcional") | Toque: edita ali mesmo |
+| **Categoria** | Sim | Toque: abre a grade de categorias |
+| **Data** | Sim (padrão: hoje) | Toque: calendário. Mostra "Hoje, 22 de dez.", "Ontem…" |
+| **Pagamento** | Padrão: à vista | Só em despesa nova. Toque: À vista / Parcelado (2 a 48 vezes) / Todo mês |
 
-- Não há abas nem outros campos. Produto, lugar, canal e recorrência vêm da IA e são salvos como vieram. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
-- Na voz, o pagamento é **à vista** a menos que a pessoa fale em crédito ("passei no crédito", "em 3x"). Aí a linha mostra "Crédito em 3x de R$ 150,00".
-- Se a IA entendeu assinatura ou conta fixa, uma linha abaixo dos itens avisa (ex.: "Assinatura: lançada todo dia 5").
-- Item que a IA não conseguiu preencher aparece em ouro ("Toque para informar"), e o botão fica desabilitado até valor, categoria e data estarem válidos.
-- A transcrição aparece embaixo do título, em texto menor.
-- Botões: **Gravar de novo** e **Sim, lançar**. O X fecha sem salvar.
+- Sem abas e sem formulário: só valor, categoria e data são obrigatórios (RN-05). Produto e lugar aparecem porque a IA costuma acertar e ajudam a reconhecer o gasto depois; ficam marcados como opcionais. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
+- Ao lado do título, a pílula **"Tudo preenchido"** ou o que falta ("Falta a categoria").
+- Parcelado: abaixo do valor, "3x de R$ 200,00" e os meses (dez → jan → fev); acima dos botões, o aviso "Vou lançar R$ 200,00 todo dia 22, até fevereiro. As parcelas aparecem em Custos fixos." Assinatura e conta fixa têm aviso parecido.
+- Botões: **Falar de novo** e **Confirmar**. Desativado, o botão principal diz o motivo ("Falta o valor"). O X e o voltar do sistema fecham sem salvar.
 
 ### RF-04 · Categorias e opção "Outro"
 - Categorias padrão de despesa: Alimentação, Mercado, Transporte, Moradia, Contas da casa, Saúde, Educação, Lazer, Compras online, Assinaturas, Vestuário, Pets, Cuidados pessoais, Outro.
@@ -115,32 +116,35 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Ao confirmar um lançamento recorrente, o app cria a recorrência e já lança o mês atual, se o dia da cobrança já passou ou é hoje.
 - **Motor de recorrência:** sempre que o app abre ou volta do segundo plano, ele lança os meses devidos que ainda não foram lançados (inclusive meses em que o app não foi aberto). Nunca lança o mesmo mês duas vezes.
 - Dia de cobrança maior que o último dia do mês usa o último dia (ex.: dia 31 em fevereiro → 28/29).
-- Tela **Custos fixos** (aberta pela pílula "Custos fixos" da tela inicial): lista assinaturas, contas fixas (aluguel, água, luz, internet…) e parcelas ativas, o total por mês e o progresso das parcelas. Permite **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica) e editar valor e dia.
+- Tela **Custos fixos** (aba "Fixos" da barra inferior ou cartão da tela inicial): cartão violeta "Comprometido por mês" (com % do que entrou e número de cobranças), **calendário do mês** com os dias de cobrança, e as seções Contas fixas, Assinaturas e Parcelas (com "1 de 3", barra de progresso e "termina em fev."). Tocar num item permite **editar valor e dia** ou **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica).
 - Assinaturas e contas fixas **ficam ativas até a pessoa cancelar**: na tela ou por voz.
 - **Por voz**: "Pago 1.200 de aluguel todo dia 10" adiciona; "Cancelei a Netflix" abre o card **"Cancelar custo fixo?"** já com a Netflix marcada (a IA recebe a lista dos custos fixos ativos para acertar o nome). Se não achar pelo nome, o card mostra a lista para tocar no certo. Nada é cancelado sem o "Sim, cancelar".
 
-### RF-07 · Lançamento manual
-- Botão "+" abre o mesmo card, já digitando o valor, com a lista de categorias aberta e data de hoje. Só no manual aparece a escolha **Despesa / Receita**.
-- Recorrências (assinatura, conta fixa, parcelado) são criadas pela voz.
+### RF-07 · Lançamento manual ("Lançar digitando")
+- O "+" da tela inicial, o "Digitar em vez de falar" da gravação e o "Sem conexão" abrem a tela **Lançar digitando**: **Gastei / Recebi**, valor grande, **O que foi**, **Onde** (opcional), **Categoria** (as mais usadas + "Ver todas"), **Quando** (Hoje / Ontem / Outra data) e **Como pagou** (À vista / Parcelado / Todo mês; só em despesa).
+- Parcelado e Todo mês criam a recorrência como pela voz.
+- O botão diz o que falta ("Falta o valor", "Falta a categoria") até dar para lançar.
+- Tocar num lançamento do histórico abre a mesma tela para editar.
 - Funciona sem chave e sem internet.
 
 ### RF-08 · Tela inicial
-- AppBar com a moeda, o seletor de mês (padrão: mês atual), o botão de **tema** (lua no claro, sol no escuro) e Ajustes.
-- Cartão de saldo (vidro): saldo do mês, salário do mês (RF-12), outras entradas (se houver) e duas pílulas: **Custos fixos** (total por mês; toque abre a tela de custos fixos) e **Saídas**.
-- **Gráfico de gastos por categoria** (RF-10): barras coloridas com o ícone de cada categoria, até 8 barras (7 maiores + "Outras" quando há mais), e o rodapé "Você mais gastou com Alimentação · R$ 712,40 · 38% das saídas". Link "Ver todas" para o gráfico completo.
-- Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
-- Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
+- Cabeçalho: a moeda, "Boa tarde, <nome>" (nome opcional, em Ajustes), o **mês** (toque escolhe outro dos últimos 12) e o **"+"** (Lançar digitando).
+- **Cartão amarelo do saldo**: "Sobrou em dezembro" (ou "Faltou"), o valor grande, a pílula de comparação ("Você gastou 18% menos que em novembro") ou "Informar salário de dezembro", e três mini cartões: **Entrou** (abre o salário), **Saiu** (abre o histórico) e **Guardou** (abre a Reserva).
+- Dois cartões menores: **Custos fixos** (total por mês e "Próximo: Aluguel, dia 10") e **Reserva** (quantos meses de custos fixos ela cobre, com barra até a meta).
+- **"Para onde foi"** (RF-10): total do mês, barra empilhada com as 4 maiores categorias + "Outras", e a lista com %, valor e cor de cada uma. Toque abre "Gastos por categoria".
+- **Lançamentos** do mês agrupados por dia ("Hoje", "Ontem", "10 de dez.") com o saldo do dia, e "Ver todos".
+- **Barra inferior**: Início, Fixos, microfone (no centro, amarelo), Reserva e Ajustes.
 
 ### RF-12 · Salário do mês
-- O cartão de saldo da tela inicial tem a linha **"Salário de dezembro"**. Tocar abre uma folha para informar ou trocar o valor (e remover).
+- Sem salário no mês, o cartão do saldo mostra a pílula **"Informar salário de dezembro"**. Ela e o mini cartão **Entrou** abrem uma folha para informar, trocar ou remover o valor.
 - O salário vale **só para aquele mês**: quando o mês vira, a linha volta a pedir "Informar salário de janeiro".
 - Saldo do mês = salário + outras entradas − saídas − guardado na reserva (RF-13).
 - Por voz ("recebi meu salário de 4500") ou no "+" (Receita → Salário), o card avisa "Vira o salário de dezembro e substitui o valor informado antes" e, ao confirmar, define o salário do mês da data.
 
 ### RF-13 · Investimentos (reserva de emergência)
-- Tela **Investimentos**, aberta pelo cofrinho à esquerda do microfone na tela inicial.
-- Mostra o total da **reserva de emergência**, quantos meses dos custos fixos ela cobre e a meta de **6 meses de custos fixos** (barra de progresso). Sem custos fixos, não há meta.
-- Botões **Guardar** e **Retirar**, link **Corrigir o total** e o histórico de movimentos (cada um pode ser excluído).
+- Tela **Reserva** (aba da barra inferior, cartão da tela inicial ou mini cartão "Guardou").
+- Cartão verde com o total da **reserva de emergência**, "Cobre 8,4 meses dos seus custos fixos" e a régua de 0 a 12 meses com a meta de **6 meses** no meio ("Meta batida" quando passa). Sem custos fixos, não há meta.
+- Botões **Guardar** e **Retirar**, cartão **Próxima meta** (6 ou 12 meses, com quanto falta), link **Corrigir o total** e o histórico ("Hoje · por voz"; cada movimento pode ser excluído).
 - **Por voz**: "Coloquei 500 na reserva" (guardar), "Tirei 200 da reserva" (retirar), "Minha reserva tem 10 mil" (corrigir o total). Abre o card **"Reserva de emergência"** com Guardar / Retirar / Corrigir, o valor e a data; nada é gravado sem confirmar.
 - Guardar **tira do saldo do mês** e retirar devolve (linha "Guardado na reserva" no cartão de saldo). Corrigir o total não mexe no saldo.
 
@@ -159,11 +163,13 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.
 - Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
 
-### RF-10 · Gráfico de gastos por categoria
-- Cartão com uma **arte de fundo** (degradê suave, cunha diagonal e rede de pontos com uma moeda dourada) e **barras verticais coloridas** em ordem decrescente, cada uma com o **ícone da categoria** embaixo (fl_chart). Altura relativa à maior; barra mínima de 3% da maior para não sumir.
-- **Cor fixa por categoria** (Alimentação é sempre laranja, Transporte sempre azul…), nunca pela posição, para não mudar de um mês para outro. Outro, categorias criadas e "Outras" ficam em cinza. Quem identifica a categoria é o ícone e o rodapé, não só a cor (13 cores não se distinguem todas para daltônicos).
+### RF-10 · Gastos por categoria
+- Na tela inicial, o cartão **"Para onde foi"** (RF-08) resume o mês numa barra empilhada.
+- A tela **Gastos por categoria** mostra o total, a barra empilhada, o gráfico de barras abaixo e a lista de todas as categorias.
+- Gráfico de barras: cartão com uma **arte de fundo** (degradê suave, cunha diagonal e rede de pontos com uma moeda dourada) e **barras verticais coloridas** em ordem decrescente, cada uma com o **ícone da categoria** embaixo (fl_chart). Altura relativa à maior; barra mínima de 3% da maior para não sumir.
+- **Cor fixa por categoria** (Moradia é sempre violeta, Alimentação laranja, Transporte azul…), nunca pela posição, para não mudar de um mês para outro. "Outras" fica em cinza. Quem identifica a categoria é o ícone e o nome, não só a cor (14 cores não se distinguem todas para daltônicos).
 - Rodapé: "Você mais gastou com **Alimentação**" e "R$ 712,40 · 38% das saídas". Tocar numa barra (ou no ícone) mostra aquela categoria no rodapé e esmaece as outras; tocar de novo volta. Tocar no rodapé abre o histórico filtrado pela categoria mostrada ("Outras" abre o gráfico completo).
-- Tela inicial: até 8 barras (7 maiores + "Outras (n)" quando há mais de 8 categorias). Tela "Gastos por categoria": todas as barras e a **lista** com ícone, valor e % de cada categoria.
+- Tela "Gastos por categoria": todas as barras e a **lista** com ícone, valor e % de cada categoria.
 - Por que barras e não pizza: comparar e ordenar valores próximos é mais exato em barras numa mesma base.
 
 ### RF-11 · Sem internet
@@ -225,7 +231,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | RNF-04 | Tempo entre soltar o botão e ver a confirmação: alvo < 3 s em 4G. Timeout da IA: 20 s. |
 | RNF-05 | Interface em pt-BR, moeda em BRL (R$ 1.234,56), datas dd/MM/aaaa. |
 | RNF-06 | Acessibilidade: alvos de toque ≥ 44 px, contraste ≥ 4,5:1, rótulos em botões só com ícone. |
-| RNF-07 | Tema **claro (branco) por padrão** e tema **escuro** (verde-noite), seguindo o mídia kit. O usuário troca pelo botão de sol/lua na AppBar da tela inicial, e a escolha fica salva no aparelho. |
+| RNF-07 | Tema **claro por padrão** e tema **escuro "black piano"**, seguindo o mídia kit v2. O usuário troca em **Ajustes → Aparência** (Claro / Escuro), e a escolha fica salva no aparelho. |
 | RNF-08 | Migrações de banco versionadas (`onUpgrade`), sem perder dados. |
 | RNF-09 | Código testável: regras de dinheiro, datas e recorrência em funções puras com testes unitários. |
 
@@ -235,8 +241,8 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 - [ ] Sem chave salva, a primeira tela é Configurar IA. Chave inválida não é salva e mostra erro claro.
 - [ ] Segurar o microfone transcreve em pt-BR em tempo real. Soltar mostra o card de confirmação em até ~3 s.
-- [ ] O card mostra valor, categoria, data e pagamento (à vista por padrão). "Sim, lançar" fica desabilitado só enquanto faltar valor, categoria ou data.
-- [ ] "Comprei um tênis de 600 no crédito em 3x" mostra "Crédito em 3x de R$ 200,00".
+- [ ] "Entendi assim" mostra valor, produto e lugar (opcionais), categoria, data e pagamento (à vista por padrão). "Confirmar" fica desabilitado, dizendo o que falta, só enquanto faltar valor, categoria ou data.
+- [ ] "Comprei um tênis de 600 no crédito em 3x" mostra "3x de R$ 200,00" e "Crédito · 3x".
 - [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
 - [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
 - [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.
@@ -279,6 +285,6 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 ## 10. Identidade
 
-- Nome: **CLT**.
-- Ícone: **moeda amarela com cifrão sobre fundo verde** (`assets/brand/app_icon.png`).
-- Detalhes em `docs/midia-kit/GUIA_DE_MARCA.md`.
+- Nome: **CLT**. Frase: "Falou, tá anotado."
+- Ícone: **moeda em traço de tinta sobre o amarelo** (claro, padrão) e **moeda amarela sobre tinta** (escuro) (`assets/brand/`).
+- Referência visual: telas do mídia kit v2 em `assets/CLT — UX e mídia kit v2-png/`. Detalhes em `docs/midia-kit/GUIA_DE_MARCA.md`.

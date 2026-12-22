@@ -24,14 +24,15 @@ No primeiro uso, o app pede a chave da IA: Gemini (aistudio.google.com/apikey), 
 ### Android (`android/app/src/main/AndroidManifest.xml`)
 - `RECORD_AUDIO` e `INTERNET`.
 - `<queries>` com `android.speech.RecognitionService` (Android 11+, para o `speech_to_text` achar o reconhecedor).
-- Nome exibido **CLT**, ícone adaptável (moeda sobre `#13924C`) e monocromático (Android 13+).
-- Tela de abertura branca (`@color/splash_background`), verde-noite quando o sistema está no modo escuro (`values-night`), inclusive no Android 12+ (`values-v31`).
+- Nome exibido **CLT**, ícone adaptável (moeda em traço sobre `#F7C948`) e monocromático (Android 13+).
+- Tela de abertura no fundo do tema claro (`@color/splash_background`, `#F4F6F1`) e `#050505` quando o sistema está no modo escuro (`values-night`), inclusive no Android 12+ (`values-v31`).
 - `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)` e `compileSdk = maxOf(flutter.compileSdkVersion, 37)`.
 
 ### iOS (`ios/Runner/Info.plist`)
 - `CFBundleDisplayName` = CLT.
 - `NSMicrophoneUsageDescription` e `NSSpeechRecognitionUsageDescription` em português.
 - Tela de abertura com a cor de fundo do sistema (`systemBackgroundColor`: branca, ou preta no modo escuro).
+- Ícone com variante para o modo escuro do iOS 18+ (moeda amarela; `image_path_ios_dark_transparent`).
 
 A permissão de microfone é pedida pelo `speech_to_text` ao gravar pela primeira vez. O `permission_handler` só abre os ajustes do aparelho se ela for negada, então **não** é preciso configurar macros `PERMISSION_*` no Podfile.
 
@@ -53,6 +54,6 @@ dart run flutter_launcher_icons                    # aplica no Android e no iOS
 ## 6. Verificado neste repositório
 
 - `flutter analyze`: sem problemas.
-- `flutter test`: 110 testes passando.
+- `flutter test`: 121 testes passando.
 - `flutter build apk --debug`: ok.
 - `flutter build ios --debug --no-codesign`: ok.

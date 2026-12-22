@@ -15,7 +15,8 @@ Regras:
 - Injeção de dependência com `provider` em `lib/app.dart`.
 - UI com **`package:material_ui/material_ui.dart`**. No Flutter 3.47+ o `package:flutter/material.dart` está depreciado.
 - Cores: telas usam `context.palette` (`AppPalette`, extensão do `ThemeData`, clara ou escura) e `context.text` (estilos de `AppText` com a cor do tema). `AppColors` guarda só as cores fixas da marca (moeda, ícone). Nada de hex solto numa view.
-- Tema: `ThemeController` (claro por padrão) é lido antes do primeiro quadro em `main.dart` e salvo na tabela `settings` (chave `theme`). O `MaterialApp` recebe `theme`, `darkTheme` e `themeMode`, e as barras do sistema acompanham via `AnnotatedRegion`.
+- Tema: `ThemeController` (claro por padrão) é lido antes do primeiro quadro em `main.dart` e salvo na tabela `settings` (chave `theme`). Troca em Ajustes → Aparência. O `MaterialApp` recebe `theme`, `darkTheme` e `themeMode`, e as barras do sistema acompanham via `AnnotatedRegion`.
+- Visual: mídia kit v2 (`assets/CLT — UX e mídia kit v2-png/`). Escala de texto em `AppText`, tons de categoria em `AppPalette.tone(slug)` e componentes comuns em `views/widgets/ui.dart`.
 
 ## 2. Estrutura de pastas
 
@@ -25,7 +26,7 @@ lib/
 ├── app.dart                      # MultiProvider + MaterialApp + rota inicial (_Root)
 ├── core/
 │   ├── theme/
-│   │   ├── app_colors.dart       # AppColors (marca, fixas) + AppPalette clara/escura (context.palette)
+│   │   ├── app_colors.dart       # AppColors (marca, gravação) + AppPalette clara/escura + CategoryTone
 │   │   ├── app_text.dart         # estilos de texto sem cor + context.text (com a cor do tema)
 │   │   └── app_theme.dart        # AppTheme.light() (padrão) e AppTheme.dark()
 │   └── utils/
@@ -37,7 +38,7 @@ lib/
 │   ├── entry.dart                # lançamento
 │   ├── recurrence.dart           # assinatura / conta fixa / parcelado
 │   ├── entry_draft.dart          # rascunho vindo da IA ou do manual (lançamento, cancelar fixo, reserva)
-│   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement
+│   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement (por voz ou não)
 │   ├── ai_config.dart            # AiProvider, PromptTemplates, AiConfig (sem a chave no toString)
 │   └── summary.dart              # MonthSummary, CategoryTotal
 ├── data/
@@ -49,9 +50,9 @@ lib/
 │       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
 │       ├── salary_repository.dart      # salário por mês (AAAA-MM)
 │       ├── reserve_repository.dart     # reserva: total, movimentos, corrigir total
-│       └── settings_repository.dart    # chaves por provedor (secure storage) + preferências e prompt (SQLite)
+│       └── settings_repository.dart    # chaves por provedor (secure storage) + preferências, nome e prompt (SQLite)
 ├── services/
-│   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
+│   ├── speech_service.dart       # speech_to_text (pede a permissão), nível do som + abrir ajustes
 │   ├── ai/
 │   │   ├── ai_exception.dart     # AiException (mensagem em pt-BR + detalhe sem a chave)
 │   │   ├── ai_http.dart          # base: timeout, repetição, erros HTTP em português
@@ -64,33 +65,39 @@ lib/
 │   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
 │   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
 ├── controllers/
-│   ├── home_controller.dart
-│   ├── voice_controller.dart
-│   ├── entry_form_controller.dart
+│   ├── home_controller.dart      # saldo, comparação com o mês anterior, "Para onde foi", próxima cobrança
+│   ├── voice_controller.dart     # gravação: segurar, arrastar para cancelar, nível do som
+│   ├── entry_form_controller.dart # "Entendi assim" e "Lançar digitando" (PaymentMode)
 │   ├── history_controller.dart
 │   ├── investments_controller.dart  # reserva + meta de 6 meses de custos fixos
 │   ├── recurrences_controller.dart
 │   ├── settings_controller.dart
 │   └── theme_controller.dart     # claro/escuro, salvo em settings
 └── views/
-    ├── home/home_view.dart
-    ├── voice/voice_sheet.dart
-    ├── entry/confirm_entry_sheet.dart      # card valor/categoria/data: voz, "+" e edição
+    ├── home/home_view.dart                 # Início + barra inferior
+    ├── home/salary_sheet.dart              # salário do mês
+    ├── voice/voice_view.dart               # Gravando (tela cheia) → Entendi assim
+    ├── voice/transcript_marks.dart         # destaca valor e lugar na frase; dicas que acendem
+    ├── entry/confirm_entry_sheet.dart      # "Entendi assim", reserva e cancelar custo fixo
+    ├── entry/manual_entry_view.dart        # Lançar digitando (e edição)
+    ├── entry/entry_pickers.dart            # grade de categorias, data, "Como pagou"
     ├── history/history_view.dart
     ├── summary/category_summary_view.dart
     ├── recurrences/recurrences_view.dart   # Custos fixos
-    ├── investments/investments_view.dart   # reserva de emergência
+    ├── investments/investments_view.dart   # Reserva
     ├── settings/settings_view.dart
     ├── settings/api_key_view.dart          # Configurar IA: provedor + chave
     ├── settings/prompt_settings_view.dart  # instruções, entrada e formato editáveis
     └── widgets/
-        ├── glass_card.dart
+        ├── ui.dart                         # AppCard, PageHeader, SectionLabel, IconTile, PillSegmented…
+        ├── bottom_nav.dart                 # Início, Fixos, microfone, Reserva, Ajustes
         ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
-        ├── category_icon.dart              # CategoryIcon + MoneyText
+        ├── category_icon.dart              # CategoryIcon, CategoryChip + MoneyText
+        ├── spend_card.dart                 # "Para onde foi" (barra empilhada + legenda)
         ├── category_chart.dart             # CategoryBarsCard (fl_chart), CategoryBadge, CategoryLegendRow
         ├── chart_art.dart                  # arte de fundo do gráfico (CustomPainter, claro e escuro)
         ├── entry_tile.dart
-        └── mic_button.dart
+        └── mic_button.dart                 # MicButton e MicFace (parado, gravando, entendendo)
 test/
 ├── money_test.dart
 ├── dates_test.dart
@@ -104,6 +111,7 @@ test/
 ├── investments_controller_test.dart
 ├── category_chart_test.dart
 ├── dismiss_keyboard_test.dart
+├── transcript_marks_test.dart
 └── theme_controller_test.dart
 tool/
 └── make_brand.py                 # regera ícones e SVGs da marca
@@ -112,13 +120,14 @@ tool/
 ## 3. Fluxo de dados (voz)
 
 ```
-[View] MicButton (segurar ou tocar)
+[View] MicButton na barra inferior (segurar, arrastar ou tocar)
    └─> VoiceController.precheck()
          ├─ sem chave     → View abre ApiKeyView
          ├─ sem internet  → View avisa "Sem conexão: lance manualmente" e abre o manual
          └─ ok            → VoiceController.start(hold)
                └─> SpeechService.init() + listen()  → transcrição parcial (notifyListeners)
-[View] soltar / "Parar e enviar" / silêncio de 5 s
+[View] VoiceView (tela cheia "Ouvindo")
+   soltar / tocar no microfone / silêncio de 5 s   (arrastar para a esquerda e soltar = cancela)
    └─> VoiceController.stopAndParse()
          ├─> SettingsRepository.aiConfig()      # provedor, chave, modelo, endereço, prompt
          ├─> CategoryRepository.all()
@@ -126,8 +135,8 @@ tool/
          └─> AiService.parseExpense(config, transcript, today, categories, fixedCosts)
                ├─ Gemini | OpenAI (ou compatível) | Claude
                └─> EntryDraft (validado; action = entry | cancelFixed | reserve)
-[View] VoiceSheet vira o card ConfirmEntrySheet(draft), na mesma folha
-   └─> EntryFormController(draft)   # só valor, categoria e data são editáveis
+[View] VoiceView vira "Entendi assim": balão "Você disse" + ConfirmEntrySheet(draft, fill: true)
+   └─> EntryFormController(draft)   # obrigatórios: valor, categoria e data
          └─> confirm()
                ├─ cancelar fixo   → RecurrenceRepository.cancel(id escolhido)
                ├─ salário         → SalaryRepository.set(mês da data)
@@ -137,13 +146,13 @@ tool/
                                     └─> RecurrenceRepository.materializeDue(hoje)
 ```
 
-O card não abre outra tela: a folha de gravação troca de conteúdo (`AnimatedSize` + `AnimatedSwitcher`). "Gravar de novo" chama `VoiceController.start()` na mesma folha. O "+" e o toque num lançamento abrem o mesmo card com `ConfirmEntrySheet.show(context, draft)`.
+"Entendi assim" não abre outra rota: a `VoiceView` troca de conteúdo (`AnimatedSwitcher`). "Falar de novo" chama `VoiceController.start()` na mesma tela. O "+", o "Digitar em vez de falar" e o toque num lançamento abrem `ManualEntryView.open(context, draft)`; reserva e cancelar custo fixo fora da voz usam `ConfirmEntrySheet.show(context, draft)`. A `VoiceView` devolve `VoiceResult` (salvo, digitar ou trocar a chave) e a tela inicial decide o próximo passo.
 
 Sem produto, `EntryFormController.descriptionToSave` usa o nome sugerido em "Outro" ou o nome da categoria (a coluna `description` continua `NOT NULL`).
 
 Cada gravação tem um número de sessão no `VoiceController`. Se o usuário cancelar enquanto o microfone prepara ou a IA responde, a resposta atrasada é ignorada.
 
-## 4. Banco SQLite (versão 3)
+## 4. Banco SQLite (versão 4)
 
 ```sql
 CREATE TABLE categories (
@@ -221,6 +230,10 @@ CREATE TABLE reserve_movements (
   created_at    TEXT NOT NULL
 );
 CREATE INDEX idx_reserve_date ON reserve_movements(date);
+
+-- v4: de onde veio o movimento da reserva ("Hoje · por voz")
+ALTER TABLE reserve_movements ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'
+  CHECK (source IN ('voice','manual'));
 ```
 
 - Corrigir o total grava um `adjust` com a diferença. Saldo do mês desconta `deposit` e `withdraw` do mês (não `adjust`).
@@ -229,6 +242,7 @@ CREATE INDEX idx_reserve_date ON reserve_movements(date);
 - `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
 - As chaves da API **não** ficam em `settings`. Ficam no `flutter_secure_storage`: `gemini_api_key`, `openai_api_key`, `anthropic_api_key`.
 - Chaves de `settings` da IA: `ai_provider`, `gemini_model`, `openai_model`, `anthropic_model`, `openai_base_url`, `prompt_system`, `prompt_input`, `prompt_output`. Sem linha = padrão.
+- Outras chaves de `settings`: `theme` (claro/escuro) e `user_name` (o nome da saudação, opcional).
 - `PRAGMA foreign_keys = ON` no `onConfigure`.
 - Mudança de schema: subir `_version` e escrever o passo em `_onUpgrade`, sem apagar dados (RNF-08).
 
@@ -376,9 +390,10 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/ai_providers_test.dart`: OpenAI (Bearer, endereço compatível, sem modo JSON, `insufficient_quota`), Claude (headers, saída estruturada, fallback só nos modelos que aceitam, 400 → sem schema, recusa, 529, crédito e chave inválida sem vazar a chave) e prompt personalizado (marcadores, Gemini sem schema com formato próprio).
 - `test/settings_controller_test.dart`: uma chave por provedor, chave recusada não é salva, endereço compatível, modelo por provedor, prompt igual ao padrão continua padrão.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
-- `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
-- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, 7 maiores + "Outras" (ou todas, até 8).
+- `test/confirm_entry_sheet_test.dart`: "Entendi assim" com produto e lugar opcionais, "Falta a categoria", corrigir valor e categoria tocando, parcelado no crédito, cancelar custo fixo, reserva; "Lançar digitando" diz o que falta e Recebi esconde "Como pagou".
+- `test/transcript_marks_test.dart`: valor, parcelas e lugar destacados na frase falada; dicas que acendem.
+- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, "Para onde foi" (4 maiores + "Outras", ou todas até 5), comparação com o mês anterior, próxima cobrança e meses de reserva.
 - `test/category_chart_test.dart`: uma barra por categoria + "Outras", ícones e rodapé, tocar seleciona e esmaece, seleção acompanha a categoria quando a ordem muda, rodapé abre a categoria, cor fixa por categoria (não pela posição), cores dos dois temas.
 - `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.
-- `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
+- `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema (papel e black piano), microfone vermelho ao gravar.
 - Rodar: `flutter test`.
