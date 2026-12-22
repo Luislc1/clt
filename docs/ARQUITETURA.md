@@ -87,7 +87,8 @@ lib/
         ├── glass_card.dart
         ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
         ├── category_icon.dart              # CategoryIcon + MoneyText
-        ├── category_chart.dart             # gráfico de barras ordenadas por categoria
+        ├── category_chart.dart             # CategoryBarsCard (fl_chart), CategoryBadge, CategoryLegendRow
+        ├── chart_art.dart                  # arte de fundo do gráfico (CustomPainter, claro e escuro)
         ├── entry_tile.dart
         └── mic_button.dart
 test/
@@ -359,6 +360,7 @@ Todo erro leva um **detalhe técnico** (`AiException.detail`, ex.: `HTTP 400 INV
 | `http` | Chamadas REST à IA (e `MockClient` nos testes) |
 | `provider` | Injeção de dependência e `ChangeNotifier` |
 | `intl` | BRL e datas em pt-BR |
+| `fl_chart` | Gráfico de barras de gastos por categoria |
 | `flutter_launcher_icons` (dev) | Gerar ícones a partir de `assets/brand/` |
 
 Por que REST e não SDKs: a chave é do próprio usuário, sem backend nem Firebase, e não há SDK oficial em Dart para OpenAI e Anthropic. As três APIs REST são estáveis e cabem num cliente `http` só.
@@ -375,8 +377,8 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/settings_controller_test.dart`: uma chave por provedor, chave recusada não é salva, endereço compatível, modelo por provedor, prompt igual ao padrão continua padrão.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
-- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos.
-- `test/category_chart_test.dart`: maior em destaque, valores e % escritos, "Outras", comprimento relativo à maior, cores nos dois temas.
+- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, 7 maiores + "Outras" (ou todas, até 8).
+- `test/category_chart_test.dart`: uma barra por categoria + "Outras", ícones e rodapé, tocar seleciona e esmaece, seleção acompanha a categoria quando a ordem muda, rodapé abre a categoria, cor fixa por categoria (não pela posição), cores dos dois temas.
 - `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.
 - `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
 - Rodar: `flutter test`.

@@ -69,7 +69,7 @@ class EntryRepository {
     final (from, to) = _range(month);
     final rows = await _db.rawQuery(
       '''
-      SELECT c.id, c.name, c.icon, SUM(e.amount_cents) AS total
+      SELECT c.id, c.slug, c.name, c.icon, SUM(e.amount_cents) AS total
       FROM entries e JOIN categories c ON c.id = e.category_id
       WHERE e.type = 'expense' AND e.date BETWEEN ? AND ?
       GROUP BY c.id ORDER BY total DESC''',
@@ -79,6 +79,7 @@ class EntryRepository {
         .map(
           (r) => CategoryTotal(
             categoryId: r['id'] as int,
+            slug: r['slug'] as String,
             name: r['name'] as String,
             icon: r['icon'] as String,
             totalCents: r['total'] as int,

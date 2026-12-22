@@ -19,6 +19,7 @@ Os tokens estão em `tokens.json` (mesmos valores de `lib/core/theme/`).
 | `assets/brand/logo.svg` | Moeda + "CLT" em platina, sobre fundo escuro |
 | `assets/brand/logo-mono-preto.svg` | Sobre fundo claro |
 | `assets/brand/logo-mono-branco.svg` | Sobre foto ou cor viva |
+| `docs/midia-kit/grafico-categorias-*.png` | Referência do gráfico de categorias (claro e escuro) |
 | `assets/fonts/*.ttf` | Sora, Inter e JetBrains Mono (licença OFL incluída) |
 | `tool/make_brand.py` | Regera todos os arquivos acima |
 
@@ -41,8 +42,32 @@ O app tem **tema claro (padrão)** e **tema escuro**, trocados pelo botão de so
 | **`record`** · Vermelho | `#D92D20` | `#E5484D` | **Botão de voz** e gravação (ícone branco) |
 | `income` · Entrada | `#0E7A43` | `#6FD3A8` | Só em valores de receita |
 | `expense` · Saída | `#C2410C` | `#FF8A6B` | Só em valores de despesa e erros de campo |
-| `chartAccent` | `#A7720F` | `#F7C843` | Gráfico de categorias: a barra da maior categoria (≥ 3:1 sobre o fundo) |
-| `chartMuted` | `#B8C2BD` | `#46564E` | Gráfico de categorias: as demais barras (contexto) |
+| `chartOther` | `#A3AEA8` | `#5E6E66` | Gráfico: Outro, categorias criadas e a barra "Outras" |
+| `chartArtTop` / `chartArtBottom` | `#F8FAF9` → `#EDF2EF` | `#15251D` → `#0E1A14` | Arte do gráfico: degradê do fundo |
+| `chartArtWedge` | `#E4EBE7` | `#0B1611` | Arte do gráfico: cunha diagonal embaixo à direita |
+| `chartArtLine` / `chartArtNode` | branco 90% / branco | branco 12% / branco 28% | Arte do gráfico: linhas e pontos da rede (um ponto em ouro) |
+
+### Cores das categorias (`chartSeries`)
+
+Uma cor fixa por categoria padrão, igual em qualquer posição do ranking. Usadas nas barras, no ícone embaixo da barra e no selo do ícone (a 14% de opacidade). Texto nunca usa essas cores.
+
+| Categoria | Claro | Escuro |
+|---|---|---|
+| Transporte | `#257DE0` azul | `#338CED` |
+| Alimentação | `#F47230` laranja | `#E76624` |
+| Lazer | `#13C2A3` água | `#00B697` |
+| Educação | `#F2A600` amarelo | `#CA9000` |
+| Cuidados pessoais | `#EE7FAC` rosa | `#DF729F` |
+| Assinaturas | `#008A17` verde | `#0AAC23` |
+| Moradia | `#6A4CE2` violeta | `#9887EF` |
+| Saúde | `#E2335F` framboesa | `#E73963` |
+| Mercado | `#7CB518` lima | `#87AB00` |
+| Contas da casa | `#0E9AA7` ciano | `#0E9AA7` |
+| Compras online | `#B44FC9` orquídea | `#B954CE` |
+| Vestuário | `#8E3B6E` ameixa | `#B55E92` |
+| Pets | `#B5651D` caramelo | `#A86B3C` |
+
+Escolhidas para afastar ao máximo as cores entre si (pior par ΔE 12 no claro e 9 no escuro, OKLab) e validadas em faixa de luminosidade e croma para cada fundo. Com 13 cores nenhuma paleta separa todos os pares para daltônicos; por isso o **ícone** embaixo de cada barra, o rodapé com nome, valor e % e a lista da tela "Gastos por categoria" identificam a categoria. Referência visual: `grafico-categorias-claro.png` e `grafico-categorias-escuro.png`.
 
 Cores fixas da marca (`AppColors`), iguais nos dois temas: moeda `gold` `#F7C843`, `goldLight` `#FFE28A`, `goldDeep` `#C98A12` (aro e cifrão; também as barras de categoria no tema claro) e `brandGreen` `#13924C` (fundo do ícone).
 
@@ -62,7 +87,7 @@ Valores sempre em mono, para os números alinharem na lista.
 
 ## 4. Princípios
 
-1. **Fundo liso e calmo.** Branco no tema claro, verde-noite no escuro. Nada de degradê colorido dentro do app (o degradê é só do ícone).
+1. **Fundo liso e calmo.** Branco no tema claro, verde-noite no escuro. Nada de degradê colorido dentro do app (o degradê é só do ícone). Exceção: a arte do gráfico de categorias, num degradê neutro verde-acinzentado.
 2. **Vidro com função.** Glass só em cartões que flutuam: saldo, gravação, confirmação e detalhes de recorrência. Listas ficam sem vidro.
 3. **Um acento.** Ouro é para ação. Verde e coral só aparecem em valores.
 4. **Voz primeiro, em vermelho.** O botão de microfone (76 px, vermelho, com halo) fica sempre no centro da barra inferior. Vermelho é só para gravar.
@@ -83,6 +108,6 @@ Valores sempre em mono, para os números alinharem na lista.
 | Botão principal | `FilledButton` do tema | altura 52, raio 14, ouro com texto escuro |
 | Botão secundário | `OutlinedButton` do tema | vidro 6%, borda 14% |
 | Chip de categoria | `ChoiceChip` do tema | pílula, borda 14%, selecionado em ouro |
-| Gráfico de categorias | `lib/views/widgets/category_chart.dart` | barras horizontais ordenadas, 10 px, ponta direita com raio 4, presas à esquerda; a maior em `chartAccent`, as outras em `chartMuted`; valor e % escritos em cada linha; 5 maiores + "Outras" na tela inicial. Sem cor por categoria (14 categorias; a cor mudaria de mês para mês) |
-| Ícone de categoria | `lib/views/widgets/category_icon.dart` | 40 px, fundo `surfaceRaised`, ícone ouro |
+| Gráfico de categorias | `lib/views/widgets/category_chart.dart` + `chart_art.dart` | cartão raio 22 com a arte (216 px) e o rodapé; barras verticais `fl_chart`, largura 62% da faixa (10–30 px), raio 34% da largura; ícone da categoria embaixo (16–24 px) na cor dela; selecionada em cor cheia e as outras a 28%; até 8 barras na tela inicial |
+| Ícone de categoria | `lib/views/widgets/category_icon.dart` | 40 px, fundo `surfaceRaised`, ícone ouro (listas). No gráfico: `CategoryBadge`, fundo e ícone na cor da categoria |
 | Moeda / logo | `lib/views/widgets/clt_logo.dart` | `CltSymbol` e `CltLogo`, desenhados em código, iguais aos SVGs |

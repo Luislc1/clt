@@ -6,13 +6,17 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
+import '../../models/summary.dart';
 import '../history/history_view.dart';
 import '../widgets/category_chart.dart';
 import '../widgets/glass_card.dart';
 
-/// Gráfico completo por categoria do mês: todas, em ordem decrescente (RF-10).
+/// Gráfico completo por categoria do mês: todas as barras e a lista com valor e % (RF-10).
 class CategorySummaryView extends StatelessWidget {
   const CategorySummaryView({super.key});
+
+  void _openHistory(BuildContext context, HomeController home, CategoryTotal c) =>
+      HistoryView.open(context, month: home.month, categoryId: c.categoryId);
 
   @override
   Widget build(BuildContext context) {
@@ -49,14 +53,18 @@ class CategorySummaryView extends StatelessWidget {
               textAlign: TextAlign.center,
             )
           else ...[
-            TopCategoryHeadline(top: home.byCategory.first, totalCents: home.expenseTotalCents),
-            const SizedBox(height: 10),
-            CategoryChart(
+            CategoryBarsCard(
               totals: home.byCategory,
               totalCents: home.expenseTotalCents,
-              onTapCategory: (c) =>
-                  HistoryView.open(context, month: home.month, categoryId: c.categoryId),
+              onOpenCategory: (c) => _openHistory(context, home, c),
             ),
+            const SizedBox(height: 20),
+            for (final c in home.byCategory)
+              CategoryLegendRow(
+                total: c,
+                totalCents: home.expenseTotalCents,
+                onTap: () => _openHistory(context, home, c),
+              ),
           ],
         ],
       ),

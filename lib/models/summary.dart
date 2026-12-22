@@ -41,11 +41,15 @@ class MonthSummary {
 class CategoryTotal {
   const CategoryTotal({
     required this.categoryId,
+    required this.slug,
     required this.name,
     required this.icon,
     required this.totalCents,
   });
   final int categoryId;
+
+  /// Define a cor fixa da categoria no gráfico.
+  final String slug;
   final String name;
   final String icon;
   final int totalCents;

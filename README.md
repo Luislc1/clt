@@ -15,11 +15,11 @@ Controle financeiro pessoal por voz, em Flutter. Você fala o gasto, a IA (Gemin
 
 | Tela | O que faz |
 |---|---|
-| Início | Saldo do mês, entradas e saídas, gastos por categoria, últimos lançamentos e o botão de voz |
+| Início | Saldo do mês, salário, custos fixos e saídas, gráfico de gastos por categoria (barras coloridas com ícone), últimos lançamentos e o botão de voz |
 | Gravação | Transcrição em tempo real; segurar para falar ou tocar para parar |
-| Confirmação | Valor, produto, lugar, data, categoria, canal, pagamento e repetição; campos faltando ficam destacados |
+| Confirmação | Card que sobe de baixo: valor, categoria, data e pagamento (à vista ou crédito em N vezes) |
 | Histórico | Lançamentos do mês agrupados por dia, com filtro por categoria, edição e exclusão |
-| Gastos por categoria | Total, barra proporcional e percentual de cada categoria |
+| Gastos por categoria | Todas as barras e a lista com valor e % de cada categoria |
 | Fixos do mês | Assinaturas, contas fixas e parcelas ativas, com total comprometido, edição e cancelamento |
 | Ajustes | IA (Gemini, OpenAI ou compatível, Claude), chave de cada uma (só os 4 últimos caracteres visíveis), modelo e prompt do agente |
 

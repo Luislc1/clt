@@ -127,7 +127,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ### RF-08 · Tela inicial
 - AppBar com a moeda, o seletor de mês (padrão: mês atual), o botão de **tema** (lua no claro, sol no escuro) e Ajustes.
 - Cartão de saldo (vidro): saldo do mês, salário do mês (RF-12), outras entradas (se houver) e duas pílulas: **Custos fixos** (total por mês; toque abre a tela de custos fixos) e **Saídas**.
-- **Gráfico de gastos por categoria** (RF-10): a frase "Você mais gastou com Alimentação: 38% das saídas do mês", as 5 maiores categorias e o resto em "Outras", com link para o gráfico completo.
+- **Gráfico de gastos por categoria** (RF-10): barras coloridas com o ícone de cada categoria, até 8 barras (7 maiores + "Outras" quando há mais), e o rodapé "Você mais gastou com Alimentação · R$ 712,40 · 38% das saídas". Link "Ver todas" para o gráfico completo.
 - Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
 - Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
 
@@ -160,11 +160,11 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
 
 ### RF-10 · Gráfico de gastos por categoria
-- Barras horizontais em ordem decrescente: a maior categoria em destaque (ouro) e as outras recuadas. O comprimento é relativo à maior; valor e percentual das saídas ficam escritos em cada linha.
-- Acima, a resposta direta: "Você mais gastou com **Alimentação**: 38% das saídas do mês."
-- Tela inicial: 5 maiores + "Outras (n)". Tela "Gastos por categoria": todas.
-- Tocar numa categoria abre o histórico filtrado por ela.
-- Por que barras e não pizza: comparar e ordenar valores próximos é mais exato em barras numa mesma base, e uma cor só evita que a cor de uma categoria mude de um mês para outro.
+- Cartão com uma **arte de fundo** (degradê suave, cunha diagonal e rede de pontos com uma moeda dourada) e **barras verticais coloridas** em ordem decrescente, cada uma com o **ícone da categoria** embaixo (fl_chart). Altura relativa à maior; barra mínima de 3% da maior para não sumir.
+- **Cor fixa por categoria** (Alimentação é sempre laranja, Transporte sempre azul…), nunca pela posição, para não mudar de um mês para outro. Outro, categorias criadas e "Outras" ficam em cinza. Quem identifica a categoria é o ícone e o rodapé, não só a cor (13 cores não se distinguem todas para daltônicos).
+- Rodapé: "Você mais gastou com **Alimentação**" e "R$ 712,40 · 38% das saídas". Tocar numa barra (ou no ícone) mostra aquela categoria no rodapé e esmaece as outras; tocar de novo volta. Tocar no rodapé abre o histórico filtrado pela categoria mostrada ("Outras" abre o gráfico completo).
+- Tela inicial: até 8 barras (7 maiores + "Outras (n)" quando há mais de 8 categorias). Tela "Gastos por categoria": todas as barras e a **lista** com ícone, valor e % de cada categoria.
+- Por que barras e não pizza: comparar e ordenar valores próximos é mais exato em barras numa mesma base.
 
 ### RF-11 · Sem internet
 - Sem internet, o botão de voz mostra "Sem conexão: lance manualmente" e abre o lançamento manual.

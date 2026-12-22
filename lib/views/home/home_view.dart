@@ -438,7 +438,7 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// Gráfico "onde mais gastei": 5 maiores categorias e o resto em "Outras".
+/// Gráfico "onde mais gastei": até 8 barras (7 maiores + "Outras" quando há mais).
 class _CategoryBreakdown extends StatelessWidget {
   const _CategoryBreakdown({required this.home});
   final HomeController home;
@@ -459,17 +459,15 @@ class _CategoryBreakdown extends StatelessWidget {
               TextButton(onPressed: () => _openAll(context), child: const Text('Ver todas')),
           ],
         ),
-        const SizedBox(height: 4),
-        TopCategoryHeadline(top: home.byCategory.first, totalCents: home.expenseTotalCents),
-        const SizedBox(height: 10),
-        CategoryChart(
+        const SizedBox(height: 8),
+        CategoryBarsCard(
           totals: home.topCategories,
           totalCents: home.expenseTotalCents,
           otherCents: home.otherCategoriesCents,
           otherCount: home.otherCategoriesCount,
-          onTapCategory: (c) =>
+          onOpenCategory: (c) =>
               HistoryView.open(context, month: home.month, categoryId: c.categoryId),
-          onTapOther: () => _openAll(context),
+          onOpenOther: () => _openAll(context),
         ),
       ],
     );

@@ -18,10 +18,18 @@ class _Entries extends Fake implements EntryRepository {
   Future<List<Entry>> inMonth(DateTime month, {int? categoryId, int? limit}) async => const [];
   @override
   Future<List<CategoryTotal>> expenseByCategory(DateTime month) async => [
-    for (final (i, cents) in [50000, 30000, 20000, 15000, 10000, 5000, 2000].indexed)
-      CategoryTotal(categoryId: i + 1, name: 'Cat ${i + 1}', icon: 'label', totalCents: cents),
+    for (final (i, cents) in _cats.indexed)
+      CategoryTotal(
+        categoryId: i + 1,
+        slug: 'cat${i + 1}',
+        name: 'Cat ${i + 1}',
+        icon: 'label',
+        totalCents: cents,
+      ),
   ];
 }
+
+var _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500, 1000, 500];
 
 class _Recurrences extends Fake implements RecurrenceRepository {
   @override
@@ -94,12 +102,22 @@ void main() {
     expect(home.summary.salaryCents, isNull);
   });
 
-  test('gráfico: 5 maiores categorias e o resto somado em "Outras"', () async {
+  test('gráfico: 7 maiores categorias e o resto somado em "Outras"', () async {
     final home = HomeController(_Entries(), _Recurrences(), _Salaries(), _Reserve());
     await home.load();
-    expect(home.topCategories.map((c) => c.name), ['Cat 1', 'Cat 2', 'Cat 3', 'Cat 4', 'Cat 5']);
-    expect(home.otherCategoriesCount, 2);
-    expect(home.otherCategoriesCents, 7000);
-    expect(home.expenseTotalCents, 132000);
+    expect(home.topCategories, hasLength(7));
+    expect(home.topCategories.first.name, 'Cat 1');
+    expect(home.otherCategoriesCount, 3);
+    expect(home.otherCategoriesCents, 3000);
+    expect(home.expenseTotalCents, 135000);
+  });
+
+  test('gráfico: com 8 categorias, todas aparecem (sem "Outras" de uma só)', () async {
+    _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500];
+    addTearDown(() => _cats = [50000, 30000, 20000, 15000, 10000, 5000, 2000, 1500, 1000, 500]);
+    final home = HomeController(_Entries(), _Recurrences(), _Salaries(), _Reserve());
+    await home.load();
+    expect(home.topCategories, hasLength(8));
+    expect(home.otherCategoriesCount, 0);
   });
 }

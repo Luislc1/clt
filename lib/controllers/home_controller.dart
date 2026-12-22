@@ -36,12 +36,14 @@ class HomeController extends ChangeNotifier {
 
   int get expenseTotalCents => byCategory.fold(0, (sum, c) => sum + c.totalCents);
 
-  /// Quantas categorias o gráfico da tela inicial mostra; o resto vira "Outras".
-  static const chartTop = 5;
+  /// Barras do gráfico da tela inicial. Até 8 categorias, todas aparecem; com mais,
+  /// as 7 maiores e o resto somado em "Outras" (a 8ª barra).
+  static const chartBars = 8;
 
-  List<CategoryTotal> get topCategories => byCategory.take(chartTop).toList();
+  List<CategoryTotal> get topCategories =>
+      byCategory.length <= chartBars ? byCategory : byCategory.take(chartBars - 1).toList();
 
-  List<CategoryTotal> get _tail => byCategory.skip(chartTop).toList();
+  List<CategoryTotal> get _tail => byCategory.skip(topCategories.length).toList();
 
   int get otherCategoriesCents => _tail.fold(0, (sum, c) => sum + c.totalCents);
 

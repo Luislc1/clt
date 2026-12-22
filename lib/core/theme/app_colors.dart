@@ -44,8 +44,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.glassHighlight,
     required this.divider,
     required this.shade,
-    required this.chartAccent,
-    required this.chartMuted,
+    required this.chartSeries,
+    required this.chartOther,
+    required this.chartArtTop,
+    required this.chartArtBottom,
+    required this.chartArtWedge,
+    required this.chartArtLine,
+    required this.chartArtNode,
   });
 
   /// Fundo das telas.
@@ -88,11 +93,45 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Pílulas dentro do cartão de saldo.
   final Color shade;
 
-  /// Gráfico de categorias: a barra em destaque (maior gasto), ≥ 3:1 sobre o fundo.
-  final Color chartAccent;
+  /// Gráfico de categorias: uma cor fixa por categoria padrão, na ordem de
+  /// [chartSeriesSlugs]. Escolhidas para afastar ao máximo as cores entre si (pior par:
+  /// ΔE 12 no claro e 9 no escuro); com 13 cores nenhuma paleta separa todas para
+  /// daltônicos, então o ícone embaixo da barra e a legenda identificam a categoria.
+  final List<Color> chartSeries;
 
-  /// Gráfico de categorias: as demais barras (contexto, recuadas).
-  final Color chartMuted;
+  /// "Outro", categorias criadas e a barra "Outras".
+  final Color chartOther;
+
+  /// Arte do gráfico: degradê do fundo, cunha diagonal, linhas e pontos da rede.
+  final Color chartArtTop;
+  final Color chartArtBottom;
+  final Color chartArtWedge;
+  final Color chartArtLine;
+  final Color chartArtNode;
+
+  /// Categorias com cor própria, na ordem de [chartSeries]. A cor segue a categoria,
+  /// nunca a posição no ranking, para não mudar de um mês para outro.
+  static const chartSeriesSlugs = [
+    'transporte',
+    'alimentacao',
+    'lazer',
+    'educacao',
+    'cuidados_pessoais',
+    'assinaturas',
+    'moradia',
+    'saude',
+    'mercado',
+    'contas_casa',
+    'compras_online',
+    'vestuario',
+    'pets',
+  ];
+
+  /// Cor fixa da categoria no gráfico. Outro e categorias criadas: [chartOther].
+  Color categoryColor(String? slug) {
+    final i = chartSeriesSlugs.indexOf(slug ?? '');
+    return i < 0 ? chartOther : chartSeries[i];
+  }
 
   /// Claro (padrão): branco, texto verde-quase-preto, ouro escuro para texto.
   /// Contraste ≥ 4,5:1 sobre branco e sobre `surfaceRaised` para todo texto.
@@ -118,8 +157,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: Color(0xB3FFFFFF),
     divider: Color(0x140E1B14), // texto 8%
     shade: Color(0x0D0E1B14), // texto 5%
-    chartAccent: Color(0xFFA7720F), // ouro escuro, 4,2:1 sobre branco
-    chartMuted: Color(0xFFB8C2BD),
+    chartSeries: [
+      Color(0xFF257DE0), // transporte · azul
+      Color(0xFFF47230), // alimentação · laranja
+      Color(0xFF13C2A3), // lazer · água
+      Color(0xFFF2A600), // educação · amarelo
+      Color(0xFFEE7FAC), // cuidados pessoais · rosa
+      Color(0xFF008A17), // assinaturas · verde
+      Color(0xFF6A4CE2), // moradia · violeta
+      Color(0xFFE2335F), // saúde · framboesa
+      Color(0xFF7CB518), // mercado · lima
+      Color(0xFF0E9AA7), // contas da casa · ciano
+      Color(0xFFB44FC9), // compras online · orquídea
+      Color(0xFF8E3B6E), // vestuário · ameixa
+      Color(0xFFB5651D), // pets · caramelo
+    ],
+    chartOther: Color(0xFFA3AEA8),
+    chartArtTop: Color(0xFFF8FAF9),
+    chartArtBottom: Color(0xFFEDF2EF),
+    chartArtWedge: Color(0xFFE4EBE7),
+    chartArtLine: Color(0xE6FFFFFF), // branco 90%
+    chartArtNode: Color(0xFFFFFFFF),
   );
 
   /// Escuro: o verde-noite original do mídia kit.
@@ -145,8 +203,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: Color(0x29FFFFFF), // branco 16%
     divider: Color(0x14FFFFFF), // branco 8%
     shade: Color(0x61000000), // preto 38%
-    chartAccent: Color(0xFFF7C843), // ouro, 12:1 sobre verde-noite
-    chartMuted: Color(0xFF46564E),
+    chartSeries: [
+      Color(0xFF338CED),
+      Color(0xFFE76624),
+      Color(0xFF00B697),
+      Color(0xFFCA9000),
+      Color(0xFFDF729F),
+      Color(0xFF0AAC23),
+      Color(0xFF9887EF),
+      Color(0xFFE73963),
+      Color(0xFF87AB00),
+      Color(0xFF0E9AA7),
+      Color(0xFFB954CE),
+      Color(0xFFB55E92),
+      Color(0xFFA86B3C),
+    ],
+    chartOther: Color(0xFF5E6E66),
+    chartArtTop: Color(0xFF15251D),
+    chartArtBottom: Color(0xFF0E1A14),
+    chartArtWedge: Color(0xFF0B1611),
+    chartArtLine: Color(0x1FFFFFFF), // branco 12%
+    chartArtNode: Color(0x47FFFFFF), // branco 28%
   );
 
   List<Color> get _all => [
@@ -171,11 +248,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight,
     divider,
     shade,
-    chartAccent,
-    chartMuted,
+    chartOther,
+    chartArtTop,
+    chartArtBottom,
+    chartArtWedge,
+    chartArtLine,
+    chartArtNode,
   ];
 
-  static AppPalette _fromList(List<Color> c) => AppPalette(
+  static AppPalette _fromList(List<Color> c, List<Color> series) => AppPalette(
     background: c[0],
     surface: c[1],
     surfaceRaised: c[2],
@@ -197,8 +278,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: c[18],
     divider: c[19],
     shade: c[20],
-    chartAccent: c[21],
-    chartMuted: c[22],
+    chartSeries: series,
+    chartOther: c[21],
+    chartArtTop: c[22],
+    chartArtBottom: c[23],
+    chartArtWedge: c[24],
+    chartArtLine: c[25],
+    chartArtNode: c[26],
   );
 
   @override
@@ -210,7 +296,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
     if (other == null) return this;
     final a = _all;
     final b = other._all;
-    return _fromList([for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!]);
+    return _fromList(
+      [for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!],
+      [
+        for (var i = 0; i < chartSeries.length; i++)
+          Color.lerp(chartSeries[i], other.chartSeries[i], t)!,
+      ],
+    );
   }
 }
 
