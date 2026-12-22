@@ -2,6 +2,7 @@ import 'package:clt/controllers/home_controller.dart';
 import 'package:clt/core/utils/dates.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/data/repositories/reserve_repository.dart';
 import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/enums.dart';
@@ -43,6 +44,12 @@ class _Recurrences extends Fake implements RecurrenceRepository {
   ];
 }
 
+class _Reserve extends Fake implements ReserveRepository {
+  int moved = 0;
+  @override
+  Future<int> movedInMonth(DateTime month) async => moved;
+}
+
 /// Salário por mês em memória.
 class _Salaries extends Fake implements SalaryRepository {
   final byMonth = <String, int>{};
@@ -59,7 +66,8 @@ class _Salaries extends Fake implements SalaryRepository {
 void main() {
   test('saldo = salário + outras entradas − saídas; cada mês tem o seu salário', () async {
     final salaries = _Salaries();
-    final home = HomeController(_Entries(), _Recurrences(), salaries);
+    final reserve = _Reserve();
+    final home = HomeController(_Entries(), _Recurrences(), salaries, reserve);
     await home.load();
     expect(home.summary.salaryCents, isNull); // mês novo: sem salário
     expect(home.summary.balanceCents, 20000 - 150000);
@@ -68,6 +76,12 @@ void main() {
     await home.setSalary(450000);
     expect(home.summary.salaryCents, 450000);
     expect(home.summary.balanceCents, 450000 + 20000 - 150000);
+
+    reserve.moved = 50000; // guardou 500 na reserva este mês
+    await home.load();
+    expect(home.summary.reserveCents, 50000);
+    expect(home.summary.balanceCents, 450000 + 20000 - 150000 - 50000);
+    reserve.moved = 0;
 
     await home.previousMonth();
     expect(home.summary.salaryCents, isNull); // o salário não passa para outro mês

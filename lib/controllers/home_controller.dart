@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../core/utils/dates.dart';
 import '../data/repositories/entry_repository.dart';
 import '../data/repositories/recurrence_repository.dart';
+import '../data/repositories/reserve_repository.dart';
 import '../data/repositories/salary_repository.dart';
 import '../models/entry.dart';
 import '../models/recurrence.dart';
@@ -10,11 +11,12 @@ import '../models/summary.dart';
 
 /// Tela inicial: saldo do mês, últimos lançamentos e resumo por categoria (RF-08, RF-10).
 class HomeController extends ChangeNotifier {
-  HomeController(this._entries, this._recurrences, this._salaries);
+  HomeController(this._entries, this._recurrences, this._salaries, this._reserve);
 
   final EntryRepository _entries;
   final RecurrenceRepository _recurrences;
   final SalaryRepository _salaries;
+  final ReserveRepository _reserve;
 
   /// Quantos lançamentos a tela inicial mostra antes do "Ver todos".
   static const latestCount = 8;
@@ -55,8 +57,11 @@ class HomeController extends ChangeNotifier {
       _entries.expenseByCategory(month),
       _salaries.of(month),
       _recurrences.active(),
+      _reserve.movedInMonth(month),
     ]);
-    summary = (results[0] as MonthSummary).withSalary(results[3] as int?);
+    summary = (results[0] as MonthSummary)
+        .withSalary(results[3] as int?)
+        .withReserve(results[5] as int);
     entries = results[1] as List<Entry>;
     byCategory = results[2] as List<CategoryTotal>;
     fixedCostsCents = (results[4] as List<Recurrence>).fold(0, (sum, r) => sum + r.amountCents);

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/home_controller.dart';
+import 'controllers/investments_controller.dart';
 import 'controllers/recurrences_controller.dart';
 import 'controllers/settings_controller.dart';
 import 'controllers/theme_controller.dart';
@@ -12,6 +13,7 @@ import 'data/database/app_database.dart';
 import 'data/repositories/category_repository.dart';
 import 'data/repositories/entry_repository.dart';
 import 'data/repositories/recurrence_repository.dart';
+import 'data/repositories/reserve_repository.dart';
 import 'data/repositories/salary_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'services/connectivity_service.dart';
@@ -41,6 +43,7 @@ class CltApp extends StatelessWidget {
         Provider(create: (_) => RecurrenceRepository(database)),
         Provider(create: (_) => SettingsRepository(database)),
         Provider(create: (_) => SalaryRepository(database)),
+        Provider(create: (_) => ReserveRepository(database)),
         Provider(create: (_) => SpeechService()),
         Provider(create: (_) => GeminiService()),
         Provider(create: (_) => const ConnectivityService()),
@@ -48,13 +51,14 @@ class CltApp extends StatelessWidget {
         ChangeNotifierProvider(create: (c) => ThemeController(c.read(), dark: darkTheme)),
         ChangeNotifierProvider(create: (c) => SettingsController(c.read(), c.read())..load()),
         ChangeNotifierProvider(
-          create: (c) => HomeController(c.read(), c.read(), c.read())..refresh(),
+          create: (c) => HomeController(c.read(), c.read(), c.read(), c.read())..refresh(),
         ),
         ChangeNotifierProvider(
           create: (c) =>
               VoiceController(c.read(), c.read(), c.read(), c.read(), c.read(), c.read()),
         ),
         ChangeNotifierProvider(create: (c) => RecurrencesController(c.read())),
+        ChangeNotifierProvider(create: (c) => InvestmentsController(c.read(), c.read())),
       ],
       child: Builder(
         builder: (context) => MaterialApp(

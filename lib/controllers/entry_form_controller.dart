@@ -5,12 +5,14 @@ import '../core/utils/money.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/entry_repository.dart';
 import '../data/repositories/recurrence_repository.dart';
+import '../data/repositories/reserve_repository.dart';
 import '../data/repositories/salary_repository.dart';
 import '../models/category.dart';
 import '../models/entry.dart';
 import '../models/entry_draft.dart';
 import '../models/enums.dart';
 import '../models/recurrence.dart';
+import '../models/reserve_movement.dart';
 
 /// Os únicos campos que o usuário confere e corrige: valor, categoria e data.
 enum EntryField { amount, category, date }
@@ -24,16 +26,19 @@ class EntryFormController extends ChangeNotifier {
     required EntryRepository entries,
     required RecurrenceRepository recurrences,
     required SalaryRepository salaries,
+    required ReserveRepository reserve,
   }) : _categoriesRepo = categories,
        _entryRepo = entries,
        _recurrenceRepo = recurrences,
-       _salaryRepo = salaries;
+       _salaryRepo = salaries,
+       _reserveRepo = reserve;
 
   final EntryDraft draft;
   final CategoryRepository _categoriesRepo;
   final EntryRepository _entryRepo;
   final RecurrenceRepository _recurrenceRepo;
   final SalaryRepository _salaryRepo;
+  final ReserveRepository _reserveRepo;
 
   List<EntryCategory> _allCategories = const [];
   bool loading = true;
@@ -62,6 +67,19 @@ class EntryFormController extends ChangeNotifier {
     final custom = c.isOther ? draft.customCategory : null;
     return custom == null ? c.name : '${c.name} · $custom';
   }
+
+  // ---------- reserva de emergência ----------
+  bool get isReserve => draft.action == DraftAction.reserve;
+
+  ReserveMove get reserveMove => draft.reserveMove ?? ReserveMove.deposit;
+
+  void setReserveMove(ReserveMove m) {
+    draft.reserveMove = m;
+    notifyListeners();
+  }
+
+  /// Total atual da reserva, para mostrar ao corrigir.
+  int reserveTotalCents = 0;
 
   // ---------- cancelar custo fixo (por voz) ----------
   bool get isCancelFixed => draft.action == DraftAction.cancelFixed;
@@ -105,6 +123,13 @@ class EntryFormController extends ChangeNotifier {
   }
 
   Future<void> init() async {
+    if (isReserve) {
+      reserveTotalCents = await _reserveRepo.total();
+      draft.date ??= Dates.today();
+      loading = false;
+      notifyListeners();
+      return;
+    }
     if (isCancelFixed) {
       fixedOptions = await _recurrenceRepo.active();
       draft.recurrenceId ??= matchFixed(draft.fixedName, fixedOptions)?.id;
@@ -212,7 +237,9 @@ class EntryFormController extends ChangeNotifier {
     if (draft.amountCents == null || draft.amountCents! <= 0) {
       e[EntryField.amount] = 'Falta o valor';
     }
-    if (selectedCategory == null) e[EntryField.category] = 'Escolha uma categoria';
+    if (!isReserve && selectedCategory == null) {
+      e[EntryField.category] = 'Escolha uma categoria';
+    }
     final date = draft.date;
     if (date == null) {
       e[EntryField.date] = 'Falta a data';
@@ -267,6 +294,16 @@ class EntryFormController extends ChangeNotifier {
     try {
       if (isCancelFixed) {
         await _recurrenceRepo.cancel(selectedFixed!.id!, Dates.today());
+        return true;
+      }
+      if (isReserve) {
+        final cents = draft.amountCents!;
+        final date = draft.date!;
+        await switch (reserveMove) {
+          ReserveMove.deposit => _reserveRepo.deposit(cents, date),
+          ReserveMove.withdraw => _reserveRepo.withdraw(cents, date),
+          ReserveMove.adjust => _reserveRepo.setTotal(cents, date),
+        };
         return true;
       }
       final category = selectedCategory!;

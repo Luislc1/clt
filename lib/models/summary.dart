@@ -1,6 +1,11 @@
 /// Totais do mês (RF-08).
 class MonthSummary {
-  const MonthSummary({required this.incomeCents, required this.expenseCents, this.salaryCents});
+  const MonthSummary({
+    required this.incomeCents,
+    required this.expenseCents,
+    this.salaryCents,
+    this.reserveCents = 0,
+  });
 
   /// Receitas lançadas (renda extra, Pix recebido...), sem o salário.
   final int incomeCents;
@@ -9,11 +14,25 @@ class MonthSummary {
   /// Salário informado para o mês; null se ainda não foi informado.
   final int? salaryCents;
 
-  /// Saldo = salário + outras entradas − saídas.
-  int get balanceCents => (salaryCents ?? 0) + incomeCents - expenseCents;
+  /// Guardado na reserva no mês (+) menos o retirado (−). Correções de total não contam.
+  final int reserveCents;
 
-  MonthSummary withSalary(int? cents) =>
-      MonthSummary(incomeCents: incomeCents, expenseCents: expenseCents, salaryCents: cents);
+  /// Saldo = salário + outras entradas − saídas − guardado na reserva.
+  int get balanceCents => (salaryCents ?? 0) + incomeCents - expenseCents - reserveCents;
+
+  MonthSummary withSalary(int? cents) => MonthSummary(
+    incomeCents: incomeCents,
+    expenseCents: expenseCents,
+    salaryCents: cents,
+    reserveCents: reserveCents,
+  );
+
+  MonthSummary withReserve(int cents) => MonthSummary(
+    incomeCents: incomeCents,
+    expenseCents: expenseCents,
+    salaryCents: salaryCents,
+    reserveCents: cents,
+  );
 
   static const empty = MonthSummary(incomeCents: 0, expenseCents: 0);
 }

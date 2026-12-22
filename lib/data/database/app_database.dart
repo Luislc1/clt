@@ -9,7 +9,7 @@ class AppDatabase {
   final Database db;
 
   static const _name = 'clt.db';
-  static const _version = 2;
+  static const _version = 3;
 
   static Future<AppDatabase> open() async {
     final dir = await getDatabasesPath();
@@ -79,6 +79,7 @@ class AppDatabase {
     batch.execute('CREATE INDEX idx_entries_category ON entries(category_id)');
     batch.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     _createV2(batch);
+    _createV3(batch);
 
     var order = 0;
     for (final c in _seedCategories) {
@@ -98,10 +99,26 @@ class AppDatabase {
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     final batch = db.batch();
     if (oldVersion < 2) _createV2(batch);
+    if (oldVersion < 3) _createV3(batch);
     await batch.commit(noResult: true);
   }
 
   /// v2: salário do mês (um valor por mês; o mês seguinte começa sem salário).
+  /// v3: reserva de emergência (tela Investimentos).
+  static void _createV3(Batch batch) {
+    batch.execute('''
+      CREATE TABLE reserve_movements (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind          TEXT NOT NULL CHECK (kind IN ('deposit','withdraw','adjust')),
+        amount_cents  INTEGER NOT NULL CHECK (amount_cents != 0),
+        date          TEXT NOT NULL,
+        note          TEXT,
+        created_at    TEXT NOT NULL
+      )
+    ''');
+    batch.execute('CREATE INDEX idx_reserve_date ON reserve_movements(date)');
+  }
+
   static void _createV2(Batch batch) {
     batch.execute('''
       CREATE TABLE salaries (

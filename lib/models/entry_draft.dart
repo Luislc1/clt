@@ -1,10 +1,13 @@
 import 'entry.dart';
 import 'enums.dart';
+import 'reserve_movement.dart';
 
-/// O que a fala pede. Quase sempre é um lançamento; também dá para cancelar um custo fixo.
+/// O que a fala pede. Quase sempre é um lançamento; também dá para cancelar um custo fixo
+/// ou mexer na reserva de emergência.
 enum DraftAction {
   entry('lancamento'),
-  cancelFixed('cancelar_fixo');
+  cancelFixed('cancelar_fixo'),
+  reserve('reserva');
 
   const DraftAction(this.ai);
   final String ai;
@@ -36,7 +39,11 @@ class EntryDraft {
     this.action = DraftAction.entry,
     this.fixedName,
     this.recurrenceId,
+    this.reserveMove,
   });
+
+  /// Reserva: guardar, retirar ou corrigir o total (o valor fica em [amountCents]).
+  ReserveMove? reserveMove;
 
   DraftAction action;
 
@@ -71,6 +78,14 @@ class EntryDraft {
   int? categoryId;
 
   factory EntryDraft.manual(DateTime today) => EntryDraft(date: today, source: EntrySource.manual);
+
+  /// Movimento da reserva digitado na tela Investimentos.
+  factory EntryDraft.reserve(ReserveMove move, DateTime today) => EntryDraft(
+    action: DraftAction.reserve,
+    reserveMove: move,
+    date: today,
+    source: EntrySource.manual,
+  );
 
   /// Rascunho para editar um lançamento já salvo (RF-09). Recorrência não é editada aqui.
   factory EntryDraft.fromEntry(Entry e) => EntryDraft(

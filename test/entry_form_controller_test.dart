@@ -3,12 +3,14 @@ import 'package:clt/core/utils/dates.dart';
 import 'package:clt/data/repositories/category_repository.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/data/repositories/reserve_repository.dart';
 import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/category.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/entry_draft.dart';
 import 'package:clt/models/enums.dart';
 import 'package:clt/models/recurrence.dart';
+import 'package:clt/models/reserve_movement.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _categories = [
@@ -38,6 +40,21 @@ class _Salaries extends Fake implements SalaryRepository {
   @override
   Future<void> set(DateTime date, int amountCents) async =>
       saved[Dates.refMonth(date)] = amountCents;
+}
+
+/// Reserva em memória: registra cada chamada.
+class _Reserve extends Fake implements ReserveRepository {
+  int current = 100000;
+  final calls = <String>[];
+
+  @override
+  Future<int> total() async => current;
+  @override
+  Future<void> deposit(int cents, DateTime date, {String? note}) async => calls.add('+$cents');
+  @override
+  Future<void> withdraw(int cents, DateTime date, {String? note}) async => calls.add('-$cents');
+  @override
+  Future<void> setTotal(int cents, DateTime date) async => calls.add('=$cents');
 }
 
 class _Recurrences extends Fake implements RecurrenceRepository {
@@ -77,6 +94,7 @@ void main() {
   late _Entries entries;
   late _Recurrences recurrences;
   late _Salaries salaries;
+  late _Reserve reserve;
 
   Future<EntryFormController> controllerFor(EntryDraft draft) async {
     final c = EntryFormController(
@@ -85,6 +103,7 @@ void main() {
       entries: entries,
       recurrences: recurrences,
       salaries: salaries,
+      reserve: reserve,
     );
     await c.init();
     return c;
@@ -94,6 +113,7 @@ void main() {
     entries = _Entries();
     recurrences = _Recurrences();
     salaries = _Salaries();
+    reserve = _Reserve();
   });
 
   test('voz: só valor, categoria e data são obrigatórios (sem produto e sem lugar)', () async {
@@ -311,6 +331,41 @@ void main() {
       expect(EntryFormController.matchFixed('Luz (conta fixa)', options)?.id, 3);
       expect(EntryFormController.matchFixed('Netflix', options), isNull);
       expect(EntryFormController.matchFixed(null, options), isNull);
+    });
+  });
+
+  group('reserva de emergência', () {
+    EntryDraft reserveDraft(ReserveMove move, int? cents) => EntryDraft(
+      action: DraftAction.reserve,
+      reserveMove: move,
+      amountCents: cents,
+      transcript: 'coloquei na reserva',
+      source: EntrySource.voice,
+    );
+
+    test('guardar só pede valor; não precisa de categoria e não lança gasto', () async {
+      final c = await controllerFor(reserveDraft(ReserveMove.deposit, 50000));
+      expect(c.isReserve, isTrue);
+      expect(c.errors, isEmpty);
+      expect(c.draft.date, Dates.today());
+      expect(await c.confirm(), isTrue);
+      expect(reserve.calls, ['+50000']);
+      expect(entries.inserted, isEmpty);
+    });
+
+    test('sem valor o botão fica desabilitado', () async {
+      final c = await controllerFor(reserveDraft(ReserveMove.deposit, null));
+      expect(c.canConfirm, isFalse);
+    });
+
+    test('trocar para retirar ou corrigir o total muda a gravação', () async {
+      final c = await controllerFor(reserveDraft(ReserveMove.deposit, 20000));
+      expect(c.reserveTotalCents, 100000);
+      c.setReserveMove(ReserveMove.withdraw);
+      await c.confirm();
+      c.setReserveMove(ReserveMove.adjust);
+      await c.confirm();
+      expect(reserve.calls, ['-20000', '=20000']);
     });
   });
 }

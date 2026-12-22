@@ -36,7 +36,8 @@ lib/
 │   ├── category.dart
 │   ├── entry.dart                # lançamento
 │   ├── recurrence.dart           # assinatura / conta fixa / parcelado
-│   ├── entry_draft.dart          # rascunho vindo da IA ou do manual, antes de confirmar
+│   ├── entry_draft.dart          # rascunho vindo da IA ou do manual (lançamento, cancelar fixo, reserva)
+│   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement
 │   └── summary.dart              # MonthSummary, CategoryTotal
 ├── data/
 │   ├── database/
@@ -46,6 +47,7 @@ lib/
 │       ├── entry_repository.dart
 │       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
 │       ├── salary_repository.dart      # salário por mês (AAAA-MM)
+│       ├── reserve_repository.dart     # reserva: total, movimentos, corrigir total
 │       └── settings_repository.dart    # chave (secure storage) + preferências (SQLite)
 ├── services/
 │   ├── speech_service.dart       # speech_to_text (pede a permissão) + abrir ajustes
@@ -58,6 +60,7 @@ lib/
 │   ├── voice_controller.dart
 │   ├── entry_form_controller.dart
 │   ├── history_controller.dart
+│   ├── investments_controller.dart  # reserva + meta de 6 meses de custos fixos
 │   ├── recurrences_controller.dart
 │   ├── settings_controller.dart
 │   └── theme_controller.dart     # claro/escuro, salvo em settings
@@ -67,7 +70,8 @@ lib/
     ├── entry/confirm_entry_sheet.dart      # card valor/categoria/data: voz, "+" e edição
     ├── history/history_view.dart
     ├── summary/category_summary_view.dart
-    ├── recurrences/recurrences_view.dart
+    ├── recurrences/recurrences_view.dart   # Custos fixos
+    ├── investments/investments_view.dart   # reserva de emergência
     ├── settings/settings_view.dart
     ├── settings/api_key_view.dart
     └── widgets/
@@ -85,6 +89,7 @@ test/
 ├── entry_form_controller_test.dart
 ├── confirm_entry_sheet_test.dart
 ├── home_controller_test.dart
+├── investments_controller_test.dart
 ├── dismiss_keyboard_test.dart
 └── theme_controller_test.dart
 tool/
@@ -112,6 +117,7 @@ tool/
          └─> confirm()
                ├─ cancelar fixo   → RecurrenceRepository.cancel(id escolhido)
                ├─ salário         → SalaryRepository.set(mês da data)
+               ├─ reserva         → ReserveRepository.deposit / withdraw / setTotal
                ├─ sem recorrência → EntryRepository.insert()
                └─ com recorrência → RecurrenceRepository.insert()
                                     └─> RecurrenceRepository.materializeDue(hoje)
@@ -123,7 +129,7 @@ Sem produto, `EntryFormController.descriptionToSave` usa o nome sugerido em "Out
 
 Cada gravação tem um número de sessão no `VoiceController`. Se o usuário cancelar enquanto o microfone prepara ou a IA responde, a resposta atrasada é ignorada.
 
-## 4. Banco SQLite (versão 2)
+## 4. Banco SQLite (versão 3)
 
 ```sql
 CREATE TABLE categories (
@@ -190,7 +196,20 @@ CREATE TABLE salaries (
   amount_cents  INTEGER NOT NULL CHECK (amount_cents > 0),
   updated_at    TEXT NOT NULL
 );
+
+-- v3: reserva de emergência. O total é SUM(amount_cents).
+CREATE TABLE reserve_movements (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind          TEXT NOT NULL CHECK (kind IN ('deposit','withdraw','adjust')),
+  amount_cents  INTEGER NOT NULL CHECK (amount_cents != 0),  -- com sinal: + entra, − sai
+  date          TEXT NOT NULL,
+  note          TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX idx_reserve_date ON reserve_movements(date);
 ```
+
+- Corrigir o total grava um `adjust` com a diferença. Saldo do mês desconta `deposit` e `withdraw` do mês (não `adjust`).
 
 - Arquivo do banco: `clt.db`.
 - `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
@@ -246,8 +265,9 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 
 | Campo | Tipo | Valores |
 |---|---|---|
-| `acao` | string | `lancamento` \| `cancelar_fixo` |
+| `acao` | string | `lancamento` \| `cancelar_fixo` \| `reserva` |
 | `fixo_nome` | string, nulo | Só em `cancelar_fixo`: o custo fixo como está na lista enviada |
+| `reserva_movimento` | string, nulo | Só em `reserva`: `guardar` \| `retirar` \| `definir` (valor em `valor_total`) |
 | `tipo` | string | `despesa` \| `receita` |
 | `valor_total` | number, nulo | Em reais, ex.: 182.3 |
 | `produto` | string, nulo | O que foi comprado |
@@ -313,6 +333,7 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
-- `test/home_controller_test.dart`: saldo com salário, salário por mês, total dos custos fixos.
+- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos.
+- `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.
 - `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
 - Rodar: `flutter test`.

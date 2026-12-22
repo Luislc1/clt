@@ -134,8 +134,15 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ### RF-12 · Salário do mês
 - O cartão de saldo da tela inicial tem a linha **"Salário de dezembro"**. Tocar abre uma folha para informar ou trocar o valor (e remover).
 - O salário vale **só para aquele mês**: quando o mês vira, a linha volta a pedir "Informar salário de janeiro".
-- Saldo do mês = salário + outras entradas − saídas.
+- Saldo do mês = salário + outras entradas − saídas − guardado na reserva (RF-13).
 - Por voz ("recebi meu salário de 4500") ou no "+" (Receita → Salário), o card avisa "Vira o salário de dezembro e substitui o valor informado antes" e, ao confirmar, define o salário do mês da data.
+
+### RF-13 · Investimentos (reserva de emergência)
+- Tela **Investimentos**, aberta pelo cofrinho à esquerda do microfone na tela inicial.
+- Mostra o total da **reserva de emergência**, quantos meses dos custos fixos ela cobre e a meta de **6 meses de custos fixos** (barra de progresso). Sem custos fixos, não há meta.
+- Botões **Guardar** e **Retirar**, link **Corrigir o total** e o histórico de movimentos (cada um pode ser excluído).
+- **Por voz**: "Coloquei 500 na reserva" (guardar), "Tirei 200 da reserva" (retirar), "Minha reserva tem 10 mil" (corrigir o total). Abre o card **"Reserva de emergência"** com Guardar / Retirar / Corrigir, o valor e a data; nada é gravado sem confirmar.
+- Guardar **tira do saldo do mês** e retirar devolve (linha "Guardado na reserva" no cartão de saldo). Corrigir o total não mexe no saldo.
 
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
@@ -219,6 +226,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
 - [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
 - [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.
+- [ ] "Coloquei 500 na reserva" abre o card da reserva; ao confirmar, a reserva sobe R$ 500 e o saldo do mês cai R$ 500.
 - [ ] Falar "cancelei a Netflix" abre "Cancelar custo fixo?" com a Netflix marcada; "Sim, cancelar" tira ela de Custos fixos.
 - [ ] Sem internet, o lançamento manual funciona e o botão de voz explica o motivo de não funcionar.
 - [ ] A chave não aparece em nenhum log (`flutter logs`) nem no banco SQLite.
@@ -235,6 +243,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | "Assinei o Spotify, 21,90 por mês" | assinatura · assinaturas · online · dia = hoje |
 | "Comprei uma cadeira na Shopee, 300 em 5 vezes" | parcelado · 5x · compras_online · Shopee · online |
 | "Recebi 4500 de salário" | receita · 4500,00 · Salário · salario |
+| "Coloquei 500 na reserva" | acao = reserva · reserva_movimento = guardar · 500,00 |
 | "Cancelei a Netflix" | acao = cancelar_fixo · fixo_nome = "Netflix" |
 | "Paguei 80 na aula de cerâmica" | despesa · 80,00 · Aula de cerâmica · outro · categoria_outro sugerida: "Hobbies" |
 

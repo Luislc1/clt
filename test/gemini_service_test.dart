@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:clt/models/category.dart';
 import 'package:clt/models/entry_draft.dart';
 import 'package:clt/models/enums.dart';
+import 'package:clt/models/reserve_movement.dart';
 import 'package:clt/services/gemini_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -564,6 +565,43 @@ void main() {
       expect(d.amountCents, 1000);
       expect(jsonEncode(body['systemInstruction']), contains('Netflix (assinatura)'));
       expect(jsonEncode(body['systemInstruction']), contains('cancelar_fixo'));
+    });
+  });
+
+  group('reserva de emergência', () {
+    Future<EntryDraft> parseReserve(String? move, Object? value) async => await _parse(
+      GeminiService(
+        client: MockClient(
+          (_) async => _gemini({
+            'acao': 'reserva',
+            'reserva_movimento': move,
+            'tipo': 'despesa',
+            'valor_total': value,
+            'data': '2026-12-20',
+            'categoria': 'outro',
+            'canal': 'presencial',
+            'pagamento': 'nao_informado',
+            'recorrencia': 'nenhuma',
+            'confianca': 0.9,
+          }),
+        ),
+      ),
+      text: 'coloquei 500 na reserva',
+    ) as EntryDraft;
+
+    test('"coloquei 500 na reserva" vira guardar 500 na data falada', () async {
+      final d = await parseReserve('guardar', 500);
+      expect(d.action, DraftAction.reserve);
+      expect(d.reserveMove, ReserveMove.deposit);
+      expect(d.amountCents, 50000);
+      expect(d.date, DateTime(2026, 12, 20));
+    });
+
+    test('retirar, definir e valor inválido', () async {
+      expect((await parseReserve('retirar', 200)).reserveMove, ReserveMove.withdraw);
+      expect((await parseReserve('definir', 10000)).reserveMove, ReserveMove.adjust);
+      expect((await parseReserve(null, 'muito')).amountCents, isNull);
+      expect((await parseReserve('guardar', -5)).amountCents, isNull);
     });
   });
 }

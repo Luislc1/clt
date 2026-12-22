@@ -10,6 +10,7 @@ import '../../core/utils/money.dart';
 import '../../models/category.dart';
 import '../../models/entry_draft.dart';
 import '../../models/enums.dart';
+import '../../models/reserve_movement.dart';
 import '../widgets/category_icon.dart';
 
 /// Card que sobe de baixo: valor, categoria e data, e mais nada (RF-03, RF-07, RF-09).
@@ -52,6 +53,11 @@ class ConfirmEntrySheet extends StatelessWidget {
     context.read<HomeController>().load();
     final message = switch (draft) {
       EntryDraft(action: DraftAction.cancelFixed) => 'Custo fixo cancelado',
+      EntryDraft(action: DraftAction.reserve, reserveMove: ReserveMove.withdraw) =>
+        'Retirado da reserva',
+      EntryDraft(action: DraftAction.reserve, reserveMove: ReserveMove.adjust) =>
+        'Reserva atualizada',
+      EntryDraft(action: DraftAction.reserve) => 'Guardado na reserva',
       EntryDraft(editingEntryId: != null) => 'Lançamento atualizado',
       EntryDraft(type: EntryType.income, categorySlug: EntryFormController.salarySlug) =>
         'Salário atualizado',
@@ -68,6 +74,7 @@ class ConfirmEntrySheet extends StatelessWidget {
       entries: c.read(),
       recurrences: c.read(),
       salaries: c.read(),
+      reserve: c.read(),
     )..init(),
     child: _Card(onSaved: onSaved, onClose: onClose, onRecordAgain: onRecordAgain),
   );
@@ -89,7 +96,9 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<EntryFormController>();
     final d = c.draft;
-    final title = c.isCancelFixed
+    final title = c.isReserve
+        ? 'Reserva de emergência'
+        : c.isCancelFixed
         ? 'Cancelar custo fixo?'
         : c.isEditing
         ? 'Editar lançamento'
@@ -135,6 +144,8 @@ class _Card extends StatelessWidget {
                 )
               else if (c.isCancelFixed)
                 _CancelFixedBody(controller: c)
+              else if (c.isReserve)
+                _ReserveBody(controller: c)
               else ...[
                 if (c.isManual) ...[
                   SegmentedButton<EntryType>(
@@ -220,7 +231,9 @@ class _Card extends StatelessWidget {
                               ),
                             )
                           : Text(
-                              c.isCancelFixed
+                              c.isReserve
+                                  ? _reserveButton(c)
+                                  : c.isCancelFixed
                                   ? 'Sim, cancelar'
                                   : c.isEditing
                                   ? 'Salvar'
@@ -236,6 +249,15 @@ class _Card extends StatelessWidget {
       ),
     );
   }
+}
+
+String _reserveButton(EntryFormController c) {
+  final verb = switch (c.reserveMove) {
+    ReserveMove.deposit => 'guardar',
+    ReserveMove.withdraw => 'retirar',
+    ReserveMove.adjust => 'atualizar',
+  };
+  return c.fromVoice ? 'Sim, $verb' : verb[0].toUpperCase() + verb.substring(1);
 }
 
 class _Line extends StatelessWidget {
@@ -371,9 +393,15 @@ class _AmountRowState extends State<_AmountRow> {
     final c = widget.controller;
     final d = c.draft;
     final isExpense = d.type == EntryType.expense;
-    final color = isExpense ? context.palette.expense : context.palette.income;
+    // Reserva: valor sem sinal e sem cor de entrada/saída.
+    final color = c.isReserve
+        ? context.palette.textPrimary
+        : (isExpense ? context.palette.expense : context.palette.income);
     final style = AppText.moneyM.copyWith(fontSize: 22, color: color);
-    final label = d.recurrence == RecurrenceKind.installment ? 'Valor total' : 'Valor';
+    final label = c.isReserve && c.reserveMove == ReserveMove.adjust
+        ? 'Total da reserva'
+        : (d.recurrence == RecurrenceKind.installment ? 'Valor total' : 'Valor');
+    final sign = c.isReserve ? '' : (isExpense ? '−' : '+');
 
     if (_editing) {
       return _Row(
@@ -426,7 +454,7 @@ class _AmountRowState extends State<_AmountRow> {
           ? const _Missing('Toque para informar')
           : FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('${isExpense ? '−' : '+'}${Money.format(cents)}', style: style),
+              child: Text('$sign${Money.format(cents)}', style: style),
             ),
     );
   }
@@ -837,6 +865,62 @@ class _CancelFixedBodyState extends State<_CancelFixedBody> {
             child: Text(
               c.errorMessage!,
               style: context.text.bodyS.copyWith(color: p.expense),
+              textAlign: TextAlign.center,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Reserva de emergência: guardar, retirar ou corrigir o total. Só valor (e data).
+class _ReserveBody extends StatelessWidget {
+  const _ReserveBody({required this.controller});
+  final EntryFormController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final move = c.reserveMove;
+    final note = switch (move) {
+      ReserveMove.deposit => 'Sai do saldo do mês e entra na reserva.',
+      ReserveMove.withdraw => 'Sai da reserva e volta para o saldo do mês.',
+      ReserveMove.adjust =>
+        'A reserva passa a ter esse total (hoje: ${Money.format(c.reserveTotalCents)}). '
+            'O saldo do mês não muda.',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<ReserveMove>(
+          segments: const [
+            ButtonSegment(value: ReserveMove.deposit, label: Text('Guardar')),
+            ButtonSegment(value: ReserveMove.withdraw, label: Text('Retirar')),
+            ButtonSegment(value: ReserveMove.adjust, label: Text('Corrigir')),
+          ],
+          selected: {move},
+          onSelectionChanged: (s) => c.setReserveMove(s.first),
+          showSelectedIcon: false,
+        ),
+        const SizedBox(height: 12),
+        Material(
+          color: context.palette.surfaceRaised,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _AmountRow(controller: c),
+              if (move != ReserveMove.adjust) ...[const _Line(), _DateRow(controller: c)],
+            ],
+          ),
+        ),
+        _Note(icon: Icons.savings_rounded, text: note),
+        if (c.errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              c.errorMessage!,
+              style: context.text.bodyS.copyWith(color: context.palette.expense),
               textAlign: TextAlign.center,
             ),
           ),

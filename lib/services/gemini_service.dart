@@ -8,6 +8,7 @@ import '../core/utils/dates.dart';
 import '../core/utils/money.dart';
 import '../models/category.dart';
 import '../models/entry_draft.dart';
+import '../models/reserve_movement.dart';
 import '../models/enums.dart';
 import 'expense_prompt.dart';
 
@@ -252,7 +253,20 @@ class GeminiService {
       return (s == null || s.isEmpty) ? null : s;
     }
 
-    if (DraftAction.fromAi(j['acao'] as String?) == DraftAction.cancelFixed) {
+    final action = DraftAction.fromAi(j['acao'] as String?);
+    if (action == DraftAction.reserve) {
+      final raw = j['valor_total'];
+      final cents = Money.fromReais(raw is num ? raw : null);
+      return EntryDraft(
+        action: DraftAction.reserve,
+        reserveMove: ReserveMove.fromAi(j['reserva_movimento'] as String?),
+        amountCents: (cents != null && cents > 0) ? cents : null,
+        date: Dates.tryParseIso(j['data'] as String?) ?? today,
+        transcript: transcript,
+        source: EntrySource.voice,
+      );
+    }
+    if (action == DraftAction.cancelFixed) {
       return EntryDraft(
         action: DraftAction.cancelFixed,
         fixedName: clean(j['fixo_nome']) ?? clean(j['lugar']) ?? clean(j['produto']),

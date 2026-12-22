@@ -11,6 +11,7 @@ import '../../core/utils/money.dart';
 import '../../models/entry_draft.dart';
 import '../entry/confirm_entry_sheet.dart';
 import '../history/history_view.dart';
+import '../investments/investments_view.dart';
 import '../recurrences/recurrences_view.dart';
 import '../settings/api_key_view.dart';
 import '../settings/settings_view.dart';
@@ -78,11 +79,11 @@ class HomeView extends StatelessWidget {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Custos fixos',
-                icon: const Icon(Icons.event_repeat_rounded),
+                tooltip: 'Investimentos',
+                icon: const Icon(Icons.savings_rounded),
                 color: context.palette.textSecondary,
                 iconSize: 26,
-                onPressed: () => RecurrencesView.open(context),
+                onPressed: () => InvestmentsView.open(context),
               ),
               const Spacer(),
               MicButton(
@@ -271,6 +272,28 @@ class _SummaryCard extends StatelessWidget {
                   MoneyText(
                     '+ ${Money.formatPlain(s.incomeCents)}',
                     isExpense: false,
+                    style: AppText.moneyS,
+                  ),
+                ],
+              ),
+            ),
+          if (s.reserveCents != 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.reserveCents > 0 ? 'Guardado na reserva' : 'Retirado da reserva',
+                      style: context.text.bodyS.copyWith(
+                        fontSize: 12,
+                        color: context.palette.textMuted,
+                      ),
+                    ),
+                  ),
+                  MoneyText(
+                    '${s.reserveCents > 0 ? '−' : '+'} ${Money.formatPlain(s.reserveCents.abs())}',
+                    isExpense: s.reserveCents > 0,
                     style: AppText.moneyS,
                   ),
                 ],

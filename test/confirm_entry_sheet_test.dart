@@ -3,12 +3,14 @@ import 'package:clt/core/utils/money.dart';
 import 'package:clt/data/repositories/category_repository.dart';
 import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
+import 'package:clt/data/repositories/reserve_repository.dart';
 import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/category.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/entry_draft.dart';
 import 'package:clt/models/enums.dart';
 import 'package:clt/models/recurrence.dart';
+import 'package:clt/models/reserve_movement.dart';
 import 'package:clt/views/entry/confirm_entry_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,15 +73,26 @@ class _Recurrences extends Fake implements RecurrenceRepository {
 
 class _Salaries extends Fake implements SalaryRepository {}
 
+class _Reserve extends Fake implements ReserveRepository {
+  final deposits = <int>[];
+
+  @override
+  Future<int> total() async => 120000;
+  @override
+  Future<void> deposit(int cents, DateTime date, {String? note}) async => deposits.add(cents);
+}
+
 void main() {
   late _Entries entries;
   late _Recurrences recurrences;
+  late _Reserve reserve;
   late int saved;
   late int recordAgain;
 
   Future<void> pump(WidgetTester tester, EntryDraft draft, {bool voice = false}) async {
     entries = _Entries();
     recurrences = _Recurrences();
+    reserve = _Reserve();
     saved = 0;
     recordAgain = 0;
     await tester.pumpWidget(
@@ -89,6 +102,7 @@ void main() {
           Provider<EntryRepository>.value(value: entries),
           Provider<RecurrenceRepository>.value(value: recurrences),
           Provider<SalaryRepository>.value(value: _Salaries()),
+          Provider<ReserveRepository>.value(value: reserve),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -237,5 +251,47 @@ void main() {
     expect(recurrences.cancelled, [2]);
     expect(entries.inserted, isEmpty);
     expect(saved, 1);
+  });
+
+  testWidgets('"coloquei 500 na reserva": card só com valor e data e guarda', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(
+        action: DraftAction.reserve,
+        reserveMove: ReserveMove.deposit,
+        amountCents: 50000,
+        transcript: 'coloquei 500 na reserva',
+        source: EntrySource.voice,
+      ),
+      voice: true,
+    );
+    expect(find.text('Reserva de emergência'), findsOneWidget);
+    expect(find.text('Guardar'), findsOneWidget);
+    expect(find.text(Money.format(50000)), findsOneWidget); // sem sinal de gasto
+    expect(find.text('Categoria'), findsNothing);
+    expect(find.text('Sai do saldo do mês e entra na reserva.'), findsOneWidget);
+
+    await tester.tap(find.text('Sim, guardar'));
+    await tester.pumpAndSettle();
+    expect(reserve.deposits, [50000]);
+    expect(entries.inserted, isEmpty);
+    expect(saved, 1);
+  });
+
+  testWidgets('corrigir o total mostra o total de hoje e esconde a data', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(
+        action: DraftAction.reserve,
+        reserveMove: ReserveMove.adjust,
+        amountCents: 1000000,
+        source: EntrySource.voice,
+      ),
+      voice: true,
+    );
+    expect(find.text('Total da reserva'), findsOneWidget);
+    expect(find.text('Data'), findsNothing);
+    expect(find.textContaining('hoje: ${Money.format(120000)}'), findsOneWidget);
+    expect(find.text('Sim, atualizar'), findsOneWidget);
   });
 }
