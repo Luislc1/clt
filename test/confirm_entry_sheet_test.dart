@@ -8,6 +8,7 @@ import 'package:clt/models/category.dart';
 import 'package:clt/models/entry.dart';
 import 'package:clt/models/entry_draft.dart';
 import 'package:clt/models/enums.dart';
+import 'package:clt/models/recurrence.dart';
 import 'package:clt/views/entry/confirm_entry_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,17 +47,39 @@ class _Entries extends Fake implements EntryRepository {
   }
 }
 
-class _Recurrences extends Fake implements RecurrenceRepository {}
+class _Recurrences extends Fake implements RecurrenceRepository {
+  final cancelled = <int>[];
+
+  @override
+  Future<List<Recurrence>> active() async => [
+    for (final (id, name) in [(1, 'Spotify'), (2, 'Netflix')])
+      Recurrence(
+        id: id,
+        kind: RecurrenceKind.subscription,
+        description: name,
+        amountCents: 5590,
+        categoryId: 1,
+        channel: Channel.online,
+        billingDay: 12,
+        startDate: DateTime(2026, 1, 12),
+      ),
+  ];
+
+  @override
+  Future<void> cancel(int id, DateTime today) async => cancelled.add(id);
+}
 
 class _Salaries extends Fake implements SalaryRepository {}
 
 void main() {
   late _Entries entries;
+  late _Recurrences recurrences;
   late int saved;
   late int recordAgain;
 
   Future<void> pump(WidgetTester tester, EntryDraft draft, {bool voice = false}) async {
     entries = _Entries();
+    recurrences = _Recurrences();
     saved = 0;
     recordAgain = 0;
     await tester.pumpWidget(
@@ -64,7 +87,7 @@ void main() {
         providers: [
           Provider<CategoryRepository>.value(value: _Categories()),
           Provider<EntryRepository>.value(value: entries),
-          Provider<RecurrenceRepository>.value(value: _Recurrences()),
+          Provider<RecurrenceRepository>.value(value: recurrences),
           Provider<SalaryRepository>.value(value: _Salaries()),
         ],
         child: MaterialApp(
@@ -188,5 +211,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Crédito em 2x de ${Money.format(30000)}'), findsOneWidget);
     expect(find.text('Valor total'), findsOneWidget);
+  });
+
+  testWidgets('"cancelei a Netflix": card pergunta qual e cancela com um toque', (tester) async {
+    await pump(
+      tester,
+      EntryDraft(
+        action: DraftAction.cancelFixed,
+        fixedName: 'netflix',
+        transcript: 'cancelei a netflix',
+        source: EntrySource.voice,
+      ),
+      voice: true,
+    );
+    expect(find.text('Cancelar custo fixo?'), findsOneWidget);
+    expect(find.text('Netflix'), findsOneWidget);
+    expect(find.text('Spotify'), findsNothing); // achou pelo nome: só ele
+    expect(find.text('Valor'), findsNothing);
+    await tester.tap(find.text('Não é esse? Escolher outro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spotify'), findsOneWidget);
+
+    await tester.tap(find.text('Sim, cancelar'));
+    await tester.pumpAndSettle();
+    expect(recurrences.cancelled, [2]);
+    expect(entries.inserted, isEmpty);
+    expect(saved, 1);
   });
 }

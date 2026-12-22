@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/utils/dates.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/repositories/recurrence_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../models/entry_draft.dart';
 import '../services/connectivity_service.dart';
@@ -15,13 +16,21 @@ enum VoicePrecheck { ok, noKey, offline }
 
 /// Gravar -> transcrever -> interpretar com IA -> rascunho (RF-02, RF-11).
 class VoiceController extends ChangeNotifier {
-  VoiceController(this._speech, this._gemini, this._settings, this._categories, this._connectivity);
+  VoiceController(
+    this._speech,
+    this._gemini,
+    this._settings,
+    this._categories,
+    this._connectivity,
+    this._recurrences,
+  );
 
   final SpeechService _speech;
   final GeminiService _gemini;
   final SettingsRepository _settings;
   final CategoryRepository _categories;
   final ConnectivityService _connectivity;
+  final RecurrenceRepository _recurrences;
 
   VoiceState state = VoiceState.idle;
   String transcript = '';
@@ -161,6 +170,10 @@ class VoiceController extends ChangeNotifier {
         transcript: text,
         today: Dates.today(),
         categories: await _categories.all(),
+        fixedCosts: [
+          for (final r in await _recurrences.active())
+            '${r.description} (${r.kind.label.toLowerCase()})',
+        ],
       );
       if (session != _session) return;
       draft = result;

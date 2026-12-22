@@ -113,6 +113,7 @@ class GeminiService {
     required String transcript,
     required DateTime today,
     required List<EntryCategory> categories,
+    List<String> fixedCosts = const [],
   }) async {
     final modelId = model.trim().replaceFirst(RegExp(r'^models/'), '');
     final uri = Uri.parse('$_base/models/$modelId:generateContent');
@@ -121,7 +122,13 @@ class GeminiService {
     GeminiException? rejected;
     for (final mode in modes) {
       final body = jsonEncode(
-        _requestBody(mode, transcript: transcript, today: today, categories: categories),
+        _requestBody(
+          mode,
+          transcript: transcript,
+          today: today,
+          categories: categories,
+          fixedCosts: fixedCosts,
+        ),
       );
       final res = await _postWithRetry(uri, apiKey, body);
       if (res.statusCode == 400 && !_isAuthError(res)) {
@@ -142,8 +149,13 @@ class GeminiService {
     required String transcript,
     required DateTime today,
     required List<EntryCategory> categories,
+    List<String> fixedCosts = const [],
   }) {
-    var instruction = ExpensePrompt.systemInstruction(today: today, categories: categories);
+    var instruction = ExpensePrompt.systemInstruction(
+      today: today,
+      categories: categories,
+      fixedCosts: fixedCosts,
+    );
     if (mode == GeminiOutputMode.plainJson) instruction += ExpensePrompt.plainJsonHint(categories);
     return {
       'systemInstruction': {
@@ -235,6 +247,20 @@ class GeminiService {
     required DateTime today,
     required List<EntryCategory> categories,
   }) {
+    String? clean(Object? v) {
+      final s = (v is String ? v : null)?.trim();
+      return (s == null || s.isEmpty) ? null : s;
+    }
+
+    if (DraftAction.fromAi(j['acao'] as String?) == DraftAction.cancelFixed) {
+      return EntryDraft(
+        action: DraftAction.cancelFixed,
+        fixedName: clean(j['fixo_nome']) ?? clean(j['lugar']) ?? clean(j['produto']),
+        transcript: transcript,
+        source: EntrySource.voice,
+      );
+    }
+
     final type = EntryType.fromAi(j['tipo'] as String?);
     final slugs = categories.map((c) => c.slug).toSet();
     var slug = j['categoria'] as String?;
@@ -257,11 +283,6 @@ class GeminiService {
       recurrence = RecurrenceKind.installment;
     }
     final date = Dates.tryParseIso(j['data'] as String?) ?? today;
-
-    String? clean(Object? v) {
-      final s = (v as String?)?.trim();
-      return (s == null || s.isEmpty) ? null : s;
-    }
 
     final isOther = slug == EntryCategory.otherExpense || slug == EntryCategory.otherIncome;
 

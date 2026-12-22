@@ -42,6 +42,14 @@ class _Salaries extends Fake implements SalaryRepository {
 
 class _Recurrences extends Fake implements RecurrenceRepository {
   final inserted = <Recurrence>[];
+  List<Recurrence> activeList = const [];
+  final cancelled = <int>[];
+
+  @override
+  Future<List<Recurrence>> active() async => activeList;
+
+  @override
+  Future<void> cancel(int id, DateTime today) async => cancelled.add(id);
 
   @override
   Future<int> insert(Recurrence r) async {
@@ -52,6 +60,18 @@ class _Recurrences extends Fake implements RecurrenceRepository {
   @override
   Future<int> materializeDue(DateTime today) async => 0;
 }
+
+Recurrence _fixed(int id, String name, {RecurrenceKind kind = RecurrenceKind.subscription}) =>
+    Recurrence(
+      id: id,
+      kind: kind,
+      description: name,
+      amountCents: 5590,
+      categoryId: 1,
+      channel: Channel.online,
+      billingDay: 12,
+      startDate: DateTime(2026, 1, 12),
+    );
 
 void main() {
   late _Entries entries;
@@ -250,5 +270,47 @@ void main() {
       ),
     );
     expect(c.isSalary, isFalse);
+  });
+
+  group('cancelar custo fixo por voz', () {
+    EntryDraft cancelDraft(String? name) => EntryDraft(
+      action: DraftAction.cancelFixed,
+      fixedName: name,
+      transcript: 'cancelei a netflix',
+      source: EntrySource.voice,
+    );
+
+    test('acha pelo nome falado e cancela só esse, sem lançar nada', () async {
+      recurrences.activeList = [_fixed(1, 'Spotify'), _fixed(2, 'Netflix'), _fixed(3, 'Aluguel')];
+      final c = await controllerFor(cancelDraft('netflix'));
+      expect(c.isCancelFixed, isTrue);
+      expect(c.selectedFixed?.description, 'Netflix');
+      expect(c.canConfirm, isTrue);
+      expect(await c.confirm(), isTrue);
+      expect(recurrences.cancelled, [2]);
+      expect(entries.inserted, isEmpty);
+    });
+
+    test('nome não encontrado: nada marcado e o botão espera a escolha', () async {
+      recurrences.activeList = [_fixed(1, 'Spotify')];
+      final c = await controllerFor(cancelDraft('Disney+'));
+      expect(c.selectedFixed, isNull);
+      expect(c.canConfirm, isFalse);
+      c.selectFixed(1);
+      expect(c.canConfirm, isTrue);
+    });
+
+    test('casa nomes com acento, caixa e partes', () {
+      final options = [
+        _fixed(1, 'Conta de Água'),
+        _fixed(2, 'Academia Smart Fit'),
+        _fixed(3, 'Luz'),
+      ];
+      expect(EntryFormController.matchFixed('conta de agua', options)?.id, 1);
+      expect(EntryFormController.matchFixed('Smart Fit', options)?.id, 2);
+      expect(EntryFormController.matchFixed('Luz (conta fixa)', options)?.id, 3);
+      expect(EntryFormController.matchFixed('Netflix', options), isNull);
+      expect(EntryFormController.matchFixed(null, options), isNull);
+    });
   });
 }

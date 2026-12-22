@@ -8,6 +8,7 @@ class ExpensePrompt {
   static String systemInstruction({
     required DateTime today,
     required List<EntryCategory> categories,
+    List<String> fixedCosts = const [],
   }) {
     final weekday = const [
       'segunda-feira',
@@ -19,6 +20,7 @@ class ExpensePrompt {
       'domingo',
     ][today.weekday - 1];
     final catList = categories.map((c) => '- ${c.slug}: ${c.name} (${c.kind.ai})').join('\n');
+    final fixedList = fixedCosts.isEmpty ? '(nenhum)' : fixedCosts.map((f) => '- $f').join('\n');
 
     return '''
 Você extrai UM lançamento financeiro de uma frase falada em português do Brasil e responde só com o JSON do schema.
@@ -28,7 +30,11 @@ Hoje é ${Dates.toIso(today)} ($weekday). Fuso: America/Sao_Paulo.
 Categorias disponíveis (use exatamente o slug):
 $catList
 
+Custos fixos ativos (assinaturas e contas que o app já lança todo mês):
+$fixedList
+
 Regras:
+0. acao: "cancelar_fixo" quando a pessoa disser que cancelou ou parou de pagar uma assinatura ou conta fixa ("cancelei a Netflix", "não pago mais a academia", "tira o Spotify dos fixos"). Aí preencha fixo_nome com o nome exatamente como está na lista de custos fixos ativos (ou como foi dito, se não estiver) e use null nos campos que não se aplicam. Em todo o resto, "lancamento".
 1. tipo: "receita" para salário, pagamento recebido, Pix recebido, venda, reembolso. Caso contrário "despesa". Salário ("recebi meu salário", "meu salário este mês é 4500") é receita na categoria "salario".
 2. valor_total: número em reais, com ponto decimal. "182 e 30" = 182.3; "cento e vinte" = 120; "1 mil e 200" = 1200. Em compra parcelada é o valor TOTAL da compra (ex.: "3x de 100" = 300). Se não houver valor, null.
 3. produto: o que foi comprado ou pago, curto e com inicial maiúscula ("Combustível", "Almoço", "Fone de ouvido"). Se só houver o lugar, deduza o produto óbvio (posto -> "Combustível", mercado -> "Compras do mercado").
@@ -53,6 +59,11 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
   static Map<String, Object?> responseSchema(List<EntryCategory> categories) => {
     'type': 'OBJECT',
     'properties': {
+      'acao': {
+        'type': 'STRING',
+        'enum': ['lancamento', 'cancelar_fixo'],
+      },
+      'fixo_nome': {'type': 'STRING', 'nullable': true},
       'tipo': {
         'type': 'STRING',
         'enum': ['despesa', 'receita'],
@@ -80,6 +91,7 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
       'confianca': {'type': 'NUMBER'},
     },
     'required': [
+      'acao',
       'tipo',
       'valor_total',
       'produto',
@@ -92,6 +104,8 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
       'confianca',
     ],
     'propertyOrdering': [
+      'acao',
+      'fixo_nome',
       'tipo',
       'valor_total',
       'produto',
@@ -110,6 +124,8 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
 
   /// Campos da resposta, na ordem em que devem vir.
   static const fields = [
+    'acao',
+    'fixo_nome',
     'tipo',
     'valor_total',
     'produto',
@@ -129,6 +145,13 @@ Nunca invente valor, lugar ou data que não estejam na frase ou não sejam dedut
   static Map<String, Object?> jsonSchema(List<EntryCategory> categories) => {
     'type': 'object',
     'properties': {
+      'acao': {
+        'type': 'string',
+        'enum': ['lancamento', 'cancelar_fixo'],
+      },
+      'fixo_nome': {
+        'type': ['string', 'null'],
+      },
       'tipo': {
         'type': 'string',
         'enum': ['despesa', 'receita'],

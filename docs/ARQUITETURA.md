@@ -84,6 +84,8 @@ test/
 ├── gemini_service_test.dart
 ├── entry_form_controller_test.dart
 ├── confirm_entry_sheet_test.dart
+├── home_controller_test.dart
+├── dismiss_keyboard_test.dart
 └── theme_controller_test.dart
 tool/
 └── make_brand.py                 # regera ícones e SVGs da marca
@@ -102,11 +104,14 @@ tool/
    └─> VoiceController.stopAndParse()
          ├─> SettingsRepository.readApiKey() / model()
          ├─> CategoryRepository.all()
-         └─> GeminiService.parseExpense(transcript, today, categories)
-               └─> EntryDraft (validado)
+         ├─> RecurrenceRepository.active()     # nomes dos custos fixos, para cancelar por voz
+         └─> GeminiService.parseExpense(transcript, today, categories, fixedCosts)
+               └─> EntryDraft (validado; action = entry | cancelFixed)
 [View] VoiceSheet vira o card ConfirmEntrySheet(draft), na mesma folha
    └─> EntryFormController(draft)   # só valor, categoria e data são editáveis
          └─> confirm()
+               ├─ cancelar fixo   → RecurrenceRepository.cancel(id escolhido)
+               ├─ salário         → SalaryRepository.set(mês da data)
                ├─ sem recorrência → EntryRepository.insert()
                └─ com recorrência → RecurrenceRepository.insert()
                                     └─> RecurrenceRepository.materializeDue(hoje)
@@ -214,7 +219,9 @@ firstChargeMonth(recurrence)      -> DateTime (dia 1 do mês da 1ª cobrança)
 3. Atualiza `last_ref_month`. Assim, **excluir um lançamento gerado não faz ele voltar**.
 4. Desativa (`active = 0`) parcelados que lançaram a última parcela e canceladas cujo `end_date` já passou.
 
-Cancelar grava `end_date` = último dia do mês atual: deixa de lançar a partir do mês seguinte, e a cobrança do mês corrente ainda entra se o dia dela não passou (RF-06). A recorrência some de "Fixos do mês" na hora.
+Cancelar por voz: a IA devolve `acao = cancelar_fixo` e `fixo_nome`; `EntryFormController.matchFixed` acha a recorrência (igual, sem acento e caixa; depois uma contendo a outra) e o card pede confirmação. Sem achar, a pessoa toca na certa.
+
+Cancelar grava `end_date` = último dia do mês atual: deixa de lançar a partir do mês seguinte, e a cobrança do mês corrente ainda entra se o dia dela não passou (RF-06). A recorrência some de "Custos fixos" na hora.
 
 Editar valor e dia regrava `start_date` como o dia 1 do `firstChargeMonth`, para que trocar o dia não renumere as parcelas.
 
@@ -239,6 +246,8 @@ Roda em: abertura do app (primeiro `HomeController.refresh()`), retorno ao prime
 
 | Campo | Tipo | Valores |
 |---|---|---|
+| `acao` | string | `lancamento` \| `cancelar_fixo` |
+| `fixo_nome` | string, nulo | Só em `cancelar_fixo`: o custo fixo como está na lista enviada |
 | `tipo` | string | `despesa` \| `receita` |
 | `valor_total` | number, nulo | Em reais, ex.: 182.3 |
 | `produto` | string, nulo | O que foi comprado |
@@ -304,5 +313,6 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
+- `test/home_controller_test.dart`: saldo com salário, salário por mês, total dos custos fixos.
 - `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
 - Rodar: `flutter test`.

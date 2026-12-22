@@ -1,6 +1,17 @@
 import 'entry.dart';
 import 'enums.dart';
 
+/// O que a fala pede. Quase sempre é um lançamento; também dá para cancelar um custo fixo.
+enum DraftAction {
+  entry('lancamento'),
+  cancelFixed('cancelar_fixo');
+
+  const DraftAction(this.ai);
+  final String ai;
+
+  static DraftAction fromAi(String? v) => values.firstWhere((e) => e.ai == v, orElse: () => entry);
+}
+
 /// Rascunho de lançamento: vem da IA (voz), do lançamento manual ou de uma edição.
 /// Nada vira `Entry` sem passar pela confirmação (RN-09).
 class EntryDraft {
@@ -22,7 +33,18 @@ class EntryDraft {
     this.confidence,
     this.editingEntryId,
     this.categoryId,
+    this.action = DraftAction.entry,
+    this.fixedName,
+    this.recurrenceId,
   });
+
+  DraftAction action;
+
+  /// Cancelar custo fixo: o nome que a pessoa falou ("Netflix").
+  String? fixedName;
+
+  /// Cancelar custo fixo: a recorrência escolhida (o app sugere pelo nome).
+  int? recurrenceId;
 
   EntryType type;
 

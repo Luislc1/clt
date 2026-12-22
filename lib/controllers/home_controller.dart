@@ -5,6 +5,7 @@ import '../data/repositories/entry_repository.dart';
 import '../data/repositories/recurrence_repository.dart';
 import '../data/repositories/salary_repository.dart';
 import '../models/entry.dart';
+import '../models/recurrence.dart';
 import '../models/summary.dart';
 
 /// Tela inicial: saldo do mês, últimos lançamentos e resumo por categoria (RF-08, RF-10).
@@ -22,6 +23,9 @@ class HomeController extends ChangeNotifier {
   MonthSummary summary = MonthSummary.empty;
   List<Entry> entries = const [];
   List<CategoryTotal> byCategory = const [];
+
+  /// Soma mensal dos custos fixos ativos (assinaturas, contas fixas e parcelas).
+  int fixedCostsCents = 0;
   bool loading = true;
 
   bool get isCurrentMonth => Dates.refMonth(month) == Dates.refMonth(Dates.today());
@@ -50,10 +54,12 @@ class HomeController extends ChangeNotifier {
       _entries.inMonth(month),
       _entries.expenseByCategory(month),
       _salaries.of(month),
+      _recurrences.active(),
     ]);
     summary = (results[0] as MonthSummary).withSalary(results[3] as int?);
     entries = results[1] as List<Entry>;
     byCategory = results[2] as List<CategoryTotal>;
+    fixedCostsCents = (results[4] as List<Recurrence>).fold(0, (sum, r) => sum + r.amountCents);
     loading = false;
     notifyListeners();
   }

@@ -512,4 +512,58 @@ void main() {
       expect(d.installments, 5);
     });
   });
+
+  group('cancelar custo fixo', () {
+    test('a fala "cancelei a Netflix" vira ação de cancelar com o nome', () async {
+      final service = GeminiService(
+        client: MockClient(
+          (_) async => _gemini({
+            'acao': 'cancelar_fixo',
+            'fixo_nome': ' Netflix ',
+            'tipo': 'despesa',
+            'valor_total': null,
+            'categoria': 'assinaturas',
+            'canal': 'online',
+            'pagamento': 'nao_informado',
+            'recorrencia': 'nenhuma',
+            'confianca': 0.9,
+          }),
+        ),
+      );
+      final d = await _parse(service, text: 'cancelei a Netflix') as EntryDraft;
+      expect(d.action, DraftAction.cancelFixed);
+      expect(d.fixedName, 'Netflix');
+      expect(d.transcript, 'cancelei a Netflix');
+    });
+
+    test('os custos fixos ativos vão na instrução; sem acao é lançamento', () async {
+      late Map<String, Object?> body;
+      final service = GeminiService(
+        client: MockClient((req) async {
+          body = jsonDecode(req.body) as Map<String, Object?>;
+          return _gemini({
+            'tipo': 'despesa',
+            'valor_total': 10,
+            'categoria': 'alimentacao',
+            'canal': 'presencial',
+            'pagamento': 'pix',
+            'recorrencia': 'nenhuma',
+            'confianca': 0.9,
+          });
+        }),
+      );
+      final d = await service.parseExpense(
+        apiKey: _key,
+        model: 'modelo-teste',
+        transcript: 'pão 10 reais',
+        today: DateTime(2026, 12, 21),
+        categories: _categories,
+        fixedCosts: const ['Netflix (assinatura)', 'Aluguel (conta fixa)'],
+      );
+      expect(d.action, DraftAction.entry);
+      expect(d.amountCents, 1000);
+      expect(jsonEncode(body['systemInstruction']), contains('Netflix (assinatura)'));
+      expect(jsonEncode(body['systemInstruction']), contains('cancelar_fixo'));
+    });
+  });
 }

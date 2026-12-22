@@ -11,9 +11,16 @@ import '../../models/recurrence.dart';
 import '../widgets/category_icon.dart';
 import '../widgets/glass_card.dart';
 
-/// Fixos do mês: assinaturas, contas fixas e parcelas (RF-06).
+/// Custos fixos: assinaturas, contas fixas (aluguel, água, luz, internet…) e parcelas (RF-06).
+/// Ficam ativos até a pessoa cancelar aqui ou por voz ("cancelei a Netflix").
 class RecurrencesView extends StatefulWidget {
   const RecurrencesView({super.key});
+
+  /// Abre a tela e, ao voltar, atualiza a tela inicial (o total pode ter mudado).
+  static Future<void> open(BuildContext context) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecurrencesView()));
+    if (context.mounted) await context.read<HomeController>().load();
+  }
 
   @override
   State<RecurrencesView> createState() => _RecurrencesViewState();
@@ -32,7 +39,7 @@ class _RecurrencesViewState extends State<RecurrencesView> {
   Widget build(BuildContext context) {
     final c = context.watch<RecurrencesController>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Fixos do mês')),
+      appBar: AppBar(title: const Text('Custos fixos')),
       body: c.loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -42,7 +49,7 @@ class _RecurrencesViewState extends State<RecurrencesView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Comprometido por mês', style: context.text.bodyS),
+                      Text('Total por mês', style: context.text.bodyS),
                       const SizedBox(height: 6),
                       Text(Money.format(c.monthlyTotalCents), style: context.text.moneyXL),
                       const SizedBox(height: 6),
@@ -55,10 +62,10 @@ class _RecurrencesViewState extends State<RecurrencesView> {
                 ),
                 if (c.items.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 40),
+                    padding: const EdgeInsets.only(top: 32),
                     child: Text(
-                      'Nada fixo ainda.\nFale algo como “Assinei a Netflix, 55,90 por mês”.',
-                      style: context.text.bodyS,
+                      'Nenhum custo fixo ainda.',
+                      style: context.text.bodyM.copyWith(color: context.palette.textSecondary),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -73,6 +80,8 @@ class _RecurrencesViewState extends State<RecurrencesView> {
                     const SizedBox(height: 8),
                     for (final item in c.byKind(kind)) _RecurrenceTile(item: item),
                   ],
+                const SizedBox(height: 28),
+                const _VoiceHint(),
               ],
             ),
     );
@@ -231,5 +240,49 @@ class _RecurrenceTile extends StatelessWidget {
       // O novo dia pode já ter passado neste mês: o lançamento entra na hora.
       if (context.mounted) context.read<HomeController>().load();
     }
+  }
+}
+
+/// Como adicionar e tirar custos fixos pela voz.
+class _VoiceHint extends StatelessWidget {
+  const _VoiceHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget example(String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text('“$text”', style: context.text.bodyS.copyWith(color: p.textPrimary)),
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: p.surfaceRaised, borderRadius: BorderRadius.circular(18)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.mic_rounded, color: p.record, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Adicione ou tire falando no microfone',
+                  style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
+                ),
+                example('Pago 1.200 de aluguel todo dia 10'),
+                example('Assinei a Netflix, 55,90 por mês'),
+                example('Cancelei a Netflix'),
+                const SizedBox(height: 8),
+                Text(
+                  'Assinaturas e contas ficam aqui até você cancelar. Parcelas saem sozinhas na última.',
+                  style: context.text.bodyS.copyWith(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

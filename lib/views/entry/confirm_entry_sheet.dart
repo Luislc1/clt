@@ -43,17 +43,21 @@ class ConfirmEntrySheet extends StatelessWidget {
         onClose: () => Navigator.of(sheet).pop(false),
       ),
     );
-    if (saved == true && context.mounted) {
-      notifySaved(context, editing: draft.editingEntryId != null);
-    }
+    if (saved == true && context.mounted) notifySaved(context, draft);
     return saved == true;
   }
 
-  /// Saldo atualizado na tela inicial e o aviso "Lançado".
-  static void notifySaved(BuildContext context, {required bool editing}) {
+  /// Saldo atualizado na tela inicial e o aviso do que foi feito.
+  static void notifySaved(BuildContext context, EntryDraft draft) {
     context.read<HomeController>().load();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(editing ? 'Lançamento atualizado' : 'Lançado')));
+    final message = switch (draft) {
+      EntryDraft(action: DraftAction.cancelFixed) => 'Custo fixo cancelado',
+      EntryDraft(editingEntryId: != null) => 'Lançamento atualizado',
+      EntryDraft(type: EntryType.income, categorySlug: EntryFormController.salarySlug) =>
+        'Salário atualizado',
+      _ => 'Lançado',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -85,7 +89,9 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<EntryFormController>();
     final d = c.draft;
-    final title = c.isEditing
+    final title = c.isCancelFixed
+        ? 'Cancelar custo fixo?'
+        : c.isEditing
         ? 'Editar lançamento'
         : (c.fromVoice ? 'Os dados estão certos?' : 'Novo lançamento');
 
@@ -127,6 +133,8 @@ class _Card extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(child: CircularProgressIndicator()),
                 )
+              else if (c.isCancelFixed)
+                _CancelFixedBody(controller: c)
               else ...[
                 if (c.isManual) ...[
                   SegmentedButton<EntryType>(
@@ -211,7 +219,13 @@ class _Card extends StatelessWidget {
                                 color: context.palette.onAccent,
                               ),
                             )
-                          : Text(c.isEditing ? 'Salvar' : (c.fromVoice ? 'Sim, lançar' : 'Lançar')),
+                          : Text(
+                              c.isCancelFixed
+                                  ? 'Sim, cancelar'
+                                  : c.isEditing
+                                  ? 'Salvar'
+                                  : (c.fromVoice ? 'Sim, lançar' : 'Lançar'),
+                            ),
                     ),
                   ),
                 ],
@@ -692,9 +706,9 @@ class _RecurrenceNote extends StatelessWidget {
                   '${preview.$2 != preview.$1 ? ' (1ª de ${Money.format(preview.$2)})' : ''}'
                   ', uma por mês.',
       RecurrenceKind.subscription =>
-        'Assinatura: lançada todo dia ${c.billingDay}, até você cancelar em Fixos do mês.',
+        'Assinatura: lançada todo dia ${c.billingDay}, até você cancelar em Custos fixos.',
       RecurrenceKind.fixedBill =>
-        'Conta fixa: lançada todo dia ${c.billingDay}, até você cancelar em Fixos do mês.',
+        'Conta fixa: lançada todo dia ${c.billingDay}, até você cancelar em Custos fixos.',
       RecurrenceKind.none => '',
     };
     return Padding(
@@ -707,6 +721,126 @@ class _RecurrenceNote extends StatelessWidget {
           Expanded(child: Text(text, style: context.text.bodyS)),
         ],
       ),
+    );
+  }
+}
+
+/// Cancelar custo fixo por voz. Achou pelo nome: mostra só ele, com "Escolher outro".
+/// Não achou: mostra a lista para tocar no certo.
+class _CancelFixedBody extends StatefulWidget {
+  const _CancelFixedBody({required this.controller});
+  final EntryFormController controller;
+
+  @override
+  State<_CancelFixedBody> createState() => _CancelFixedBodyState();
+}
+
+class _CancelFixedBodyState extends State<_CancelFixedBody> {
+  late bool _showAll = widget.controller.selectedFixed == null;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final p = context.palette;
+    if (c.fixedOptions.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Text(
+          'Você não tem custos fixos ativos para cancelar.',
+          style: context.text.bodyM.copyWith(color: p.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+    final notFound = c.selectedFixed == null && c.draft.fixedName != null;
+    final shown = _showAll ? c.fixedOptions : [c.selectedFixed!];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (notFound)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Não achei “${c.draft.fixedName}”. Toque no que quer cancelar:',
+              style: context.text.bodyS.copyWith(color: p.accentText),
+            ),
+          ),
+        Material(
+          color: p.surfaceRaised,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            // Com muitos fixos, a lista rola dentro do card.
+            constraints: const BoxConstraints(maxHeight: 300),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: shown.length,
+              separatorBuilder: (_, _) => const _Line(),
+              itemBuilder: (_, i) {
+                final r = shown[i];
+                final selected = r.id == c.draft.recurrenceId;
+                return InkWell(
+                  onTap: () => c.selectFixed(r.id!),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                    child: Row(
+                      children: [
+                        CategoryIcon(icon: r.categoryIcon, size: 36),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                r.description,
+                                style: context.text.bodyM.copyWith(fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                '${r.kind.label} · ${Money.format(r.amountCents)} todo dia ${r.billingDay}',
+                                style: context.text.bodyS,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                          color: selected ? p.accentText : p.textMuted,
+                          semanticLabel: selected ? 'Selecionado' : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        if (!_showAll && c.fixedOptions.length > 1)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _showAll = true),
+              child: const Text('Não é esse? Escolher outro'),
+            ),
+          ),
+        const _Note(
+          icon: Icons.event_busy_rounded,
+          text:
+              'Para de lançar a partir do mês que vem. O que já foi lançado continua no histórico.',
+        ),
+        if (c.errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              c.errorMessage!,
+              style: context.text.bodyS.copyWith(color: p.expense),
+              textAlign: TextAlign.center,
+            ),
+          ),
+      ],
     );
   }
 }

@@ -123,7 +123,7 @@ class EntryTile extends StatelessWidget {
           title: const Text('Excluir lançamento?'),
           content: Text(
             entry.source == EntrySource.recurrence
-                ? 'Só este mês será excluído. A recorrência continua ativa em Fixos do mês.'
+                ? 'Só este mês será excluído. A recorrência continua ativa em Custos fixos.'
                 : 'Essa ação não pode ser desfeita.',
           ),
           actions: [

@@ -4,6 +4,8 @@ import 'package:clt/data/repositories/entry_repository.dart';
 import 'package:clt/data/repositories/recurrence_repository.dart';
 import 'package:clt/data/repositories/salary_repository.dart';
 import 'package:clt/models/entry.dart';
+import 'package:clt/models/enums.dart';
+import 'package:clt/models/recurrence.dart';
 import 'package:clt/models/summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,7 +19,29 @@ class _Entries extends Fake implements EntryRepository {
   Future<List<CategoryTotal>> expenseByCategory(DateTime month) async => const [];
 }
 
-class _Recurrences extends Fake implements RecurrenceRepository {}
+class _Recurrences extends Fake implements RecurrenceRepository {
+  @override
+  Future<List<Recurrence>> active() async => [
+    Recurrence(
+      kind: RecurrenceKind.subscription,
+      description: 'Netflix',
+      amountCents: 5590,
+      categoryId: 1,
+      channel: Channel.online,
+      billingDay: 12,
+      startDate: DateTime(2026, 1, 12),
+    ),
+    Recurrence(
+      kind: RecurrenceKind.fixedBill,
+      description: 'Aluguel',
+      amountCents: 120000,
+      categoryId: 2,
+      channel: Channel.inPerson,
+      billingDay: 10,
+      startDate: DateTime(2026, 1, 10),
+    ),
+  ];
+}
 
 /// Salário por mês em memória.
 class _Salaries extends Fake implements SalaryRepository {
@@ -39,6 +63,7 @@ void main() {
     await home.load();
     expect(home.summary.salaryCents, isNull); // mês novo: sem salário
     expect(home.summary.balanceCents, 20000 - 150000);
+    expect(home.fixedCostsCents, 5590 + 120000); // pílula "Custos fixos"
 
     await home.setSalary(450000);
     expect(home.summary.salaryCents, 450000);

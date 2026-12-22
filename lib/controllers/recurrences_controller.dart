@@ -13,7 +13,7 @@ class RecurrenceItem {
   final int charged;
 }
 
-/// Fixos do mês: assinaturas, contas fixas e parcelas ativas (RF-06).
+/// Custos fixos: assinaturas, contas fixas e parcelas ativas (RF-06).
 class RecurrencesController extends ChangeNotifier {
   RecurrencesController(this._repo);
 

@@ -23,7 +23,7 @@ class RecurrenceRepository {
 
   Future<int> insert(Recurrence r) => _db.insert('recurrences', r.toMap());
 
-  /// Atualiza valor e dia de cobrança (tela Fixos do mês). Vale para os próximos lançamentos.
+  /// Atualiza valor e dia de cobrança (tela Custos fixos). Vale para os próximos lançamentos.
   /// A data inicial passa a ser o dia 1 do mês da primeira cobrança, para que trocar o dia
   /// não mude a numeração das parcelas nem crie cobrança num mês anterior.
   Future<void> updateAmountAndDay(
@@ -43,7 +43,7 @@ class RecurrenceRepository {
     whereArgs: [r.id],
   );
 
-  /// Recorrências que aparecem em "Fixos do mês": ativas e não canceladas.
+  /// Recorrências que aparecem em "Custos fixos": ativas e não canceladas.
   Future<List<Recurrence>> active() async {
     final rows = await _db.rawQuery(
       '$_select WHERE r.active = 1 AND r.end_date IS NULL ORDER BY r.billing_day, r.description',

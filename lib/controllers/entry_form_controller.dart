@@ -63,7 +63,55 @@ class EntryFormController extends ChangeNotifier {
     return custom == null ? c.name : '${c.name} · $custom';
   }
 
+  // ---------- cancelar custo fixo (por voz) ----------
+  bool get isCancelFixed => draft.action == DraftAction.cancelFixed;
+
+  /// Custos fixos ativos para escolher qual cancelar.
+  List<Recurrence> fixedOptions = const [];
+
+  Recurrence? get selectedFixed =>
+      fixedOptions.where((r) => r.id == draft.recurrenceId).firstOrNull;
+
+  void selectFixed(int id) {
+    draft.recurrenceId = id;
+    notifyListeners();
+  }
+
+  /// Acha o custo fixo pelo nome falado: igual primeiro, depois um contendo o outro.
+  static Recurrence? matchFixed(String? name, List<Recurrence> options) {
+    final wanted = _normalize(name ?? '');
+    if (wanted.isEmpty) return null;
+    String keyOf(Recurrence r) => _normalize('${r.description} ${r.place ?? ''}');
+    return options.where((r) => _normalize(r.description) == wanted).firstOrNull ??
+        options.where((r) => keyOf(r).contains(wanted)).firstOrNull ??
+        options.where((r) => wanted.contains(_normalize(r.description))).firstOrNull;
+  }
+
+  static String _normalize(String s) {
+    const from = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const to = 'aaaaaeeeeiiiiooooouuuuc';
+    final lower = s.toLowerCase();
+    final buf = StringBuffer();
+    for (final ch in lower.split('')) {
+      final i = from.indexOf(ch);
+      buf.write(i >= 0 ? to[i] : ch);
+    }
+    // Tira o que vem entre parênteses ("Netflix (assinatura)") e pontuação.
+    return buf
+        .toString()
+        .replaceAll(RegExp(r'\(.*?\)'), ' ')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+  }
+
   Future<void> init() async {
+    if (isCancelFixed) {
+      fixedOptions = await _recurrenceRepo.active();
+      draft.recurrenceId ??= matchFixed(draft.fixedName, fixedOptions)?.id;
+      loading = false;
+      notifyListeners();
+      return;
+    }
     _allCategories = await _categoriesRepo.all();
     if (draft.categorySlug == null && draft.categoryId != null) {
       draft.categorySlug = _allCategories.where((c) => c.id == draft.categoryId).firstOrNull?.slug;
@@ -175,7 +223,8 @@ class EntryFormController extends ChangeNotifier {
     return e;
   }
 
-  bool get canConfirm => !loading && !saving && errors.isEmpty;
+  bool get canConfirm =>
+      !loading && !saving && (isCancelFixed ? selectedFixed != null : errors.isEmpty);
 
   /// Aviso (não bloqueia) para data futura aceita: amanhã, ou 1ª cobrança futura (RN-03).
   String? get dateWarning {
@@ -216,6 +265,10 @@ class EntryFormController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      if (isCancelFixed) {
+        await _recurrenceRepo.cancel(selectedFixed!.id!, Dates.today());
+        return true;
+      }
       final category = selectedCategory!;
       final custom = category.isOther ? draft.customCategory : null;
       if (isSalary) {

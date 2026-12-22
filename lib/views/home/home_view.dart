@@ -78,13 +78,11 @@ class HomeView extends StatelessWidget {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Fixos do mês',
+                tooltip: 'Custos fixos',
                 icon: const Icon(Icons.event_repeat_rounded),
                 color: context.palette.textSecondary,
                 iconSize: 26,
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const RecurrencesView())),
+                onPressed: () => RecurrencesView.open(context),
               ),
               const Spacer(),
               MicButton(
@@ -155,9 +153,10 @@ class HomeView extends StatelessWidget {
     if (!context.mounted) return;
 
     final said = voice.transcript.trim();
+    final draft = voice.draft;
     voice.reset();
-    if (result == VoiceSheetAction.saved) {
-      ConfirmEntrySheet.notifySaved(context, editing: false);
+    if (result == VoiceSheetAction.saved && draft != null) {
+      ConfirmEntrySheet.notifySaved(context, draft);
     } else if (result == VoiceSheetAction.manual) {
       // Mantém o que foi dito como referência no lançamento manual (RF-11).
       final draft = EntryDraft.manual(Dates.today())..transcript = said.isEmpty ? null : said;
@@ -255,14 +254,37 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _SalaryRow(home: home),
+          if (s.incomeCents > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Outras entradas',
+                      style: context.text.bodyS.copyWith(
+                        fontSize: 12,
+                        color: context.palette.textMuted,
+                      ),
+                    ),
+                  ),
+                  MoneyText(
+                    '+ ${Money.formatPlain(s.incomeCents)}',
+                    isExpense: false,
+                    style: AppText.moneyS,
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: _Pill(
-                  label: 'Entradas',
-                  value: '+ ${Money.formatPlain(s.incomeCents)}',
-                  isExpense: false,
+                  label: 'Custos fixos',
+                  value: '− ${Money.formatPlain(home.fixedCostsCents)}',
+                  isExpense: true,
+                  onTap: () => RecurrencesView.open(context),
                 ),
               ),
               const SizedBox(width: 12),
@@ -345,32 +367,50 @@ class _SalaryRow extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.value, required this.isExpense});
+  const _Pill({required this.label, required this.value, required this.isExpense, this.onTap});
   final String label;
   final String value;
   final bool isExpense;
 
+  /// Com toque, a pílula ganha uma seta (ex.: Custos fixos abre a tela deles).
+  final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: context.palette.shade,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: context.text.bodyS.copyWith(fontSize: 12, color: context.palette.textMuted),
+  Widget build(BuildContext context) => Material(
+    color: context.palette.shade,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: context.text.bodyS.copyWith(
+                      fontSize: 12,
+                      color: context.palette.textMuted,
+                    ),
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(Icons.chevron_right_rounded, size: 16, color: context.palette.textMuted),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: MoneyText(value, isExpense: isExpense, style: AppText.moneyM),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: MoneyText(value, isExpense: isExpense, style: AppText.moneyM),
-        ),
-      ],
+      ),
     ),
   );
 }

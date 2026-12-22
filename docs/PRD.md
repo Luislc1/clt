@@ -44,7 +44,7 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 9. Tela inicial com saldo do mês, entradas, saídas e últimos lançamentos.
 10. Histórico do mês, com edição e exclusão.
 11. Resumo de gastos por categoria no mês.
-12. Tela de fixos do mês (recorrências ativas), com cancelamento.
+12. Tela de custos fixos (assinaturas, contas e parcelas ativas), com cancelamento na tela ou por voz.
 
 ### 2.2 Fora do MVP (futuro)
 - Exportar e importar backup (CSV/JSON).
@@ -115,7 +115,9 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Ao confirmar um lançamento recorrente, o app cria a recorrência e já lança o mês atual, se o dia da cobrança já passou ou é hoje.
 - **Motor de recorrência:** sempre que o app abre ou volta do segundo plano, ele lança os meses devidos que ainda não foram lançados (inclusive meses em que o app não foi aberto). Nunca lança o mesmo mês duas vezes.
 - Dia de cobrança maior que o último dia do mês usa o último dia (ex.: dia 31 em fevereiro → 28/29).
-- Tela **Fixos do mês**: lista as recorrências ativas, o total mensal comprometido e o progresso das parcelas. Permite **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica) e editar valor e dia.
+- Tela **Custos fixos** (aberta pela pílula "Custos fixos" da tela inicial): lista assinaturas, contas fixas (aluguel, água, luz, internet…) e parcelas ativas, o total por mês e o progresso das parcelas. Permite **cancelar** (deixa de lançar a partir do mês seguinte; o histórico fica) e editar valor e dia.
+- Assinaturas e contas fixas **ficam ativas até a pessoa cancelar**: na tela ou por voz.
+- **Por voz**: "Pago 1.200 de aluguel todo dia 10" adiciona; "Cancelei a Netflix" abre o card **"Cancelar custo fixo?"** já com a Netflix marcada (a IA recebe a lista dos custos fixos ativos para acertar o nome). Se não achar pelo nome, o card mostra a lista para tocar no certo. Nada é cancelado sem o "Sim, cancelar".
 
 ### RF-07 · Lançamento manual
 - Botão "+" abre o mesmo card, já digitando o valor, com a lista de categorias aberta e data de hoje. Só no manual aparece a escolha **Despesa / Receita**.
@@ -124,7 +126,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 
 ### RF-08 · Tela inicial
 - AppBar com a moeda, o seletor de mês (padrão: mês atual), o botão de **tema** (lua no claro, sol no escuro) e Ajustes.
-- Cartão de saldo (vidro): saldo do mês, total de entradas, total de saídas.
+- Cartão de saldo (vidro): saldo do mês, salário do mês (RF-12), outras entradas (se houver) e duas pílulas: **Custos fixos** (total por mês; toque abre a tela de custos fixos) e **Saídas**.
 - Resumo por categoria (5 maiores) com link para a tela completa (RF-10).
 - Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
 - Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
@@ -217,6 +219,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - [ ] "Netflix 55,90 todo mês dia 12" cria uma assinatura. Ao abrir o app no mês seguinte, depois do dia 12, o lançamento aparece sozinho, uma única vez.
 - [ ] "Tênis 600 em 3x" gera exatamente 3 lançamentos, um por mês, com soma igual a R$ 600,00.
 - [ ] Cancelar uma assinatura para os lançamentos futuros e mantém os antigos.
+- [ ] Falar "cancelei a Netflix" abre "Cancelar custo fixo?" com a Netflix marcada; "Sim, cancelar" tira ela de Custos fixos.
 - [ ] Sem internet, o lançamento manual funciona e o botão de voz explica o motivo de não funcionar.
 - [ ] A chave não aparece em nenhum log (`flutter logs`) nem no banco SQLite.
 
@@ -232,6 +235,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | "Assinei o Spotify, 21,90 por mês" | assinatura · assinaturas · online · dia = hoje |
 | "Comprei uma cadeira na Shopee, 300 em 5 vezes" | parcelado · 5x · compras_online · Shopee · online |
 | "Recebi 4500 de salário" | receita · 4500,00 · Salário · salario |
+| "Cancelei a Netflix" | acao = cancelar_fixo · fixo_nome = "Netflix" |
 | "Paguei 80 na aula de cerâmica" | despesa · 80,00 · Aula de cerâmica · outro · categoria_outro sugerida: "Hobbies" |
 
 ---

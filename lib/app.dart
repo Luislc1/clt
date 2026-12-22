@@ -51,7 +51,8 @@ class CltApp extends StatelessWidget {
           create: (c) => HomeController(c.read(), c.read(), c.read())..refresh(),
         ),
         ChangeNotifierProvider(
-          create: (c) => VoiceController(c.read(), c.read(), c.read(), c.read(), c.read()),
+          create: (c) =>
+              VoiceController(c.read(), c.read(), c.read(), c.read(), c.read(), c.read()),
         ),
         ChangeNotifierProvider(create: (c) => RecurrencesController(c.read())),
       ],
