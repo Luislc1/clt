@@ -24,7 +24,7 @@ No primeiro uso, o app pede a chave da IA: Gemini (aistudio.google.com/apikey), 
 ### Android (`android/app/src/main/AndroidManifest.xml`)
 - `RECORD_AUDIO` e `INTERNET`.
 - `<queries>` com `android.speech.RecognitionService` (Android 11+, para o `speech_to_text` achar o reconhecedor).
-- Nome exibido **CLT**, ícone adaptável (moeda em traço sobre `#F7C948`) e monocromático (Android 13+).
+- Nome exibido **CLT**, ícone adaptável (moeda em traço sobre amarelo em degradê) e monocromático (Android 13+).
 - Tela de abertura no fundo do tema claro (`@color/splash_background`, `#F4F6F1`) e `#050505` quando o sistema está no modo escuro (`values-night`), inclusive no Android 12+ (`values-v31`).
 - `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)` e `compileSdk = maxOf(flutter.compileSdkVersion, 37)`.
 
@@ -34,11 +34,18 @@ No primeiro uso, o app pede a chave da IA: Gemini (aistudio.google.com/apikey), 
 - Tela de abertura com a cor de fundo do sistema (`systemBackgroundColor`: branca, ou preta no modo escuro).
 - Ícone com variante para o modo escuro do iOS 18+ (moeda amarela; `image_path_ios_dark_transparent`).
 
+O backup (Ajustes → Seus dados) usa o seletor de arquivos do sistema pelo `file_picker`: não precisa de permissão nem de configuração no `Info.plist` ou no `AndroidManifest.xml`.
+
 A permissão de microfone é pedida pelo `speech_to_text` ao gravar pela primeira vez. O `permission_handler` só abre os ajustes do aparelho se ela for negada, então **não** é preciso configurar macros `PERMISSION_*` no Podfile.
 
 ## 4. Ícone do app
 
-Os PNGs já estão em `assets/brand/` e os ícones nativos já foram gerados. Para mudar o desenho:
+Os ícones nativos atuais vieram do pacote do IconKitchen em `../icones_clt/` (fundo amarelo em degradê com a moeda em traço), copiados à mão:
+
+- Android: `mipmap-*/ic_launcher*.png` e `mipmap-anydpi-v26/ic_launcher.xml`. A moeda está no `ic_launcher_background` (o foreground do pacote é transparente). O `ic_launcher_monochrome` é o de `assets/brand/`, porque o do pacote veio vazio.
+- iOS: `AppIcon.appiconset` com os PNGs claros do pacote, sem canal alpha (a App Store recusa o 1024 com alpha). A variante escura continua a de `assets/brand/`.
+
+**Não rode `dart run flutter_launcher_icons`** sem antes atualizar `assets/brand/`: ele sobrescreve esses arquivos com o desenho antigo. Para gerar a partir de `assets/brand/`:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pillow
@@ -54,6 +61,6 @@ dart run flutter_launcher_icons                    # aplica no Android e no iOS
 ## 6. Verificado neste repositório
 
 - `flutter analyze`: sem problemas.
-- `flutter test`: 124 testes passando.
+- `flutter test`: 143 testes passando.
 - `flutter build apk --debug`: ok.
 - `flutter build ios --debug --no-codesign`: ok.

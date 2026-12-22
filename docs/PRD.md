@@ -45,9 +45,10 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 10. Histórico do mês, com edição e exclusão.
 11. Resumo de gastos por categoria no mês.
 12. Tela de custos fixos (assinaturas, contas e parcelas ativas), com cancelamento na tela ou por voz.
+13. Backup: exportar todos os dados num arquivo JSON e importar de volta (RF-15).
 
 ### 2.2 Fora do MVP (futuro)
-- Exportar e importar backup (CSV/JSON).
+- Exportar para planilha (CSV).
 - Metas e orçamento por categoria.
 - Gráficos de evolução entre meses.
 - Leitura de comprovante ou nota fiscal por foto.
@@ -63,6 +64,7 @@ Planilhas e apps comuns exigem digitar vários campos, e o usuário acaba deixan
 - O usuário escolhe o serviço (Gemini, OpenAI ou Claude) e cola a chave. Cada serviço tem o passo a passo de onde gerá-la (aistudio.google.com, platform.openai.com, platform.claude.com).
 - Ao salvar, o app **testa a chave** com uma chamada leve à API (listar modelos). Só salva se a resposta for válida.
 - A chave fica no armazenamento seguro do sistema (`flutter_secure_storage`). **Nunca vai para o SQLite, para logs ou para mensagens de erro.**
+- Numa instalação nova o app começa sem chave, mesmo que o iOS tenha guardado a de uma instalação anterior no Keychain. Numa atualização a chave continua.
 - O usuário pode pular ("Configurar depois"). Sem chave, o lançamento manual funciona e o botão de voz leva à configuração.
 - Em Ajustes: ver se há chave (mostrar só os 4 últimos caracteres), trocar, remover e escolher o **modelo** (campo de texto com um valor padrão; veja ARQUITETURA.md §6). Detalhes em RF-14.
 - A tela mostra o aviso de privacidade do serviço escolhido (ex.: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado). Só o texto transcrito é enviado, nunca o áudio.
@@ -91,7 +93,7 @@ Nenhum lançamento feito por voz é salvo sem confirmação. Quando a IA respond
 - Sem abas e sem formulário: só valor, categoria e data são obrigatórios (RN-05). Produto e lugar aparecem porque a IA costuma acertar e ajudam a reconhecer o gasto depois; ficam marcados como opcionais. Sem produto, a descrição salva é o nome da categoria (ou o nome sugerido em "Outro").
 - Ao lado do título, a pílula **"Tudo preenchido"** ou o que falta ("Falta a categoria").
 - Parcelado: abaixo do valor, "3x de R$ 200,00" e os meses (dez → jan → fev); acima dos botões, o aviso "Vou lançar R$ 200,00 todo dia 22, até fevereiro. As parcelas aparecem em Custos fixos." Assinatura e conta fixa têm aviso parecido.
-- Botões: **Falar de novo** e **Confirmar**. Desativado, o botão principal diz o motivo ("Falta o valor"). O X e o voltar do sistema fecham sem salvar.
+- Botões: **Falar de novo** e **Confirmar**. Desativado, o botão principal diz o motivo ("Falta o valor"). O X (no alto, à esquerda), arrastar o topo do card para baixo e o voltar do sistema fecham sem salvar.
 
 ### RF-04 · Categorias e opção "Outro"
 - Categorias padrão de despesa: Alimentação, Mercado, Transporte, Moradia, Contas da casa, Saúde, Educação, Lazer, Compras online, Assinaturas, Vestuário, Pets, Cuidados pessoais, Outro.
@@ -157,6 +159,16 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
   - **Entrada** (`{frase}`, `{hoje}`), o que vai como mensagem do usuário;
   - **Formato da resposta** (`{campos}`, `{slugs}`). Personalizado, o app deixa de impor o schema e pede só JSON; os nomes dos campos precisam continuar os mesmos.
 - Texto vazio ou igual ao padrão = padrão (atualizações do app continuam valendo). A validação RN-10 vale para qualquer prompt.
+
+### RF-15 · Backup (exportar e importar)
+- Em **Ajustes → Seus dados**, o cartão **Backup** tem os botões **Exportar** e **Importar**.
+- **Exportar** gera um arquivo `clt-backup-AAAA-MM-DD.json` com tudo o que está no banco: lançamentos, custos fixos, salários, reserva, categorias (inclusive as criadas) e ajustes (nome, tema, serviço, modelo, endereço e prompt). O seletor de arquivos do sistema pergunta onde salvar (app Arquivos no iPhone, seletor de documentos no Android).
+- **A chave da IA não vai no backup**: ela fica só no armazenamento seguro do aparelho e precisa ser cadastrada de novo em outro aparelho.
+- **Importar** abre o seletor, confere o arquivo e mostra **"Substituir os dados?"** com a data e o resumo ("134 lançamentos, 6 custos fixos e 3 salários"). Só depois de **Substituir** os dados deste aparelho são trocados pelos do arquivo. **Voltar** não muda nada.
+- A importação **substitui tudo** (não mistura com os dados atuais) e acontece numa transação: se qualquer linha falhar, nada muda.
+- Arquivo que não é backup do CLT, backup danificado ou de uma versão mais nova do app: mensagem em português e nada muda.
+- Backup de uma versão mais antiga é aceito: colunas novas ficam com o valor padrão e categorias padrão que faltarem voltam.
+- Depois de importar, o app relê os ajustes e o tema e roda o motor de recorrência (lança os meses devidos desde o backup).
 
 ### RF-09 · Histórico
 - Lista completa do mês, agrupada por dia, com filtro por categoria.
@@ -250,6 +262,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - [ ] Falar "cancelei a Netflix" abre "Cancelar custo fixo?" com a Netflix marcada; "Sim, cancelar" tira ela de Custos fixos.
 - [ ] Sem internet, o lançamento manual funciona e o botão de voz explica o motivo de não funcionar.
 - [ ] A chave não aparece em nenhum log (`flutter logs`) nem no banco SQLite.
+- [ ] Exportar o backup, apagar o app, instalar de novo e importar o arquivo traz de volta lançamentos, custos fixos, reserva, salários, nome e tema. A chave da IA precisa ser cadastrada de novo.
 - [ ] Com uma chave da OpenAI ou do Claude salva em Ajustes, "almocei 32 no pix" abre o mesmo card que com o Gemini.
 - [ ] Mudar a Entrada do prompt para `Frase: {frase}` e salvar continua lançando; "Restaurar padrão" volta ao texto original.
 
@@ -279,7 +292,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 | Cota ou créditos da IA acabam | Mensagem clara (com onde adicionar créditos), lançamento manual como alternativa, outro serviço em Ajustes. |
 | Créditos pré-pagos da conta paga acabam (HTTP 402): todas as chaves da conta param | Mensagem em português com o caminho: adicionar créditos ou usar chave de um projeto sem cobrança (plano gratuito). O teste da chave já acusa ao salvar. |
 | Nome de modelo descontinuado | Modelo editável em Ajustes. Erro 404 mostra "Modelo indisponível, troque em Ajustes". |
-| Perda do aparelho apaga os dados | Backup/exportação planejado para a v1.1. |
+| Perda do aparelho apaga os dados | Exportar o backup em Ajustes → Seus dados e guardar o arquivo fora do aparelho (RF-15). |
 
 ---
 

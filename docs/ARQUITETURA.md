@@ -40,6 +40,7 @@ lib/
 │   ├── entry_draft.dart          # rascunho vindo da IA ou do manual (lançamento, cancelar fixo, reserva)
 │   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement (por voz ou não)
 │   ├── ai_config.dart            # AiProvider, PromptTemplates, AiConfig (sem a chave no toString)
+│   ├── backup.dart               # Backup (arquivo JSON: ler, conferir, resumo) e BackupException
 │   └── summary.dart              # MonthSummary, CategoryTotal
 ├── data/
 │   ├── database/
@@ -50,7 +51,8 @@ lib/
 │       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
 │       ├── salary_repository.dart      # salário por mês (AAAA-MM)
 │       ├── reserve_repository.dart     # reserva: total, movimentos, corrigir total
-│       └── settings_repository.dart    # chaves por provedor (secure storage) + preferências, nome e prompt (SQLite)
+│       ├── settings_repository.dart    # chaves por provedor (secure storage) + preferências, nome e prompt (SQLite)
+│       └── backup_repository.dart      # exporta todas as tabelas e restaura numa transação
 ├── services/
 │   ├── speech_service.dart       # speech_to_text (pede a permissão), nível do som + abrir ajustes
 │   ├── ai/
@@ -63,6 +65,7 @@ lib/
 │   ├── anthropic_service.dart    # Claude: Messages API com saída estruturada
 │   ├── expense_prompt.dart       # textos padrão com {marcadores} + schemas (JSON Schema e OpenAPI)
 │   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
+│   ├── backup_file_service.dart  # salvar e abrir o arquivo de backup (file_picker)
 │   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
 ├── controllers/
 │   ├── home_controller.dart      # saldo, comparação com o mês anterior, "Para onde foi", próxima cobrança
@@ -72,6 +75,7 @@ lib/
 │   ├── investments_controller.dart  # reserva + meta de 6 meses de custos fixos
 │   ├── recurrences_controller.dart
 │   ├── settings_controller.dart
+│   ├── backup_controller.dart    # exportar, escolher o arquivo (sem mudar nada) e restaurar
 │   └── theme_controller.dart     # claro/escuro, salvo em settings
 └── views/
     ├── home/home_view.dart                 # Início + barra inferior
@@ -85,7 +89,7 @@ lib/
     ├── summary/category_summary_view.dart
     ├── recurrences/recurrences_view.dart   # Custos fixos
     ├── investments/investments_view.dart   # Reserva
-    ├── settings/settings_view.dart
+    ├── settings/settings_view.dart         # inclui "Seus dados": Exportar e Importar o backup
     ├── settings/api_key_view.dart          # Configurar IA: provedor + chave
     ├── settings/prompt_settings_view.dart  # instruções, entrada e formato editáveis
     └── widgets/
@@ -112,6 +116,10 @@ test/
 ├── category_chart_test.dart
 ├── dismiss_keyboard_test.dart
 ├── transcript_marks_test.dart
+├── voice_view_test.dart
+├── backup_test.dart
+├── settings_backup_test.dart
+├── fresh_install_test.dart
 ├── recurrences_controller_test.dart
 └── theme_controller_test.dart
 tool/
@@ -242,10 +250,35 @@ ALTER TABLE reserve_movements ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'
 - Arquivo do banco: `clt.db`.
 - `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
 - As chaves da API **não** ficam em `settings`. Ficam no `flutter_secure_storage`: `gemini_api_key`, `openai_api_key`, `anthropic_api_key`.
+- O iOS mantém o Keychain depois que o app é apagado e o devolve na reinstalação, inclusive pelo TestFlight (mesmo bundle e equipe). Por isso o `main` chama `SettingsRepository.clearApiKeys()` quando `AppDatabase.created` é verdadeiro (banco recém-criado = instalação nova). Numa atualização o banco já existe e a chave fica.
 - Chaves de `settings` da IA: `ai_provider`, `gemini_model`, `openai_model`, `anthropic_model`, `openai_base_url`, `prompt_system`, `prompt_input`, `prompt_output`. Sem linha = padrão.
 - Outras chaves de `settings`: `theme` (claro/escuro) e `user_name` (o nome da saudação, opcional).
 - `PRAGMA foreign_keys = ON` no `onConfigure`.
 - Mudança de schema: subir `_version` e escrever o passo em `_onUpgrade`, sem apagar dados (RNF-08).
+
+### 4.1 Backup (RF-15)
+
+O arquivo é um JSON com todas as tabelas, linha por linha, com os nomes de coluna acima:
+
+```json
+{
+  "app": "clt",
+  "formato": 1,
+  "versao_banco": 4,
+  "exportado_em": "2026-12-22T18:02:00.000Z",
+  "tabelas": {
+    "categories": [{"id": 1, "slug": "alimentacao", "...": "..."}],
+    "recurrences": [], "entries": [], "salaries": [], "reserve_movements": [],
+    "settings": [{"key": "theme", "value": "dark"}]
+  }
+}
+```
+
+- `formato` é a versão da estrutura do arquivo (`Backup.currentFormat`); `versao_banco` é o `AppDatabase.version` de quem exportou. Um dos dois maior que o deste app: o arquivo é recusado ("versão mais nova").
+- A chave da IA não entra (fica no `flutter_secure_storage`). `onboarding_done` também não, porque é só do aparelho (`BackupRepository.deviceOnlySettings`).
+- `BackupRepository.restore` roda numa transação: apaga as tabelas na ordem inversa de `Backup.tableOrder` (filhos antes dos pais) e grava na ordem direta, com os mesmos `id`, para as referências continuarem certas. Colunas que o banco não conhece são ignoradas (`PRAGMA table_info`); as que faltam usam o padrão da coluna. No fim, `AppDatabase.ensureSeedCategories` recria as categorias padrão que faltarem. Qualquer erro do SQLite desfaz tudo e vira "O backup está danificado…".
+- Mudou o schema? Suba `AppDatabase.version` como sempre: backups antigos continuam entrando. Só suba `Backup.currentFormat` se a estrutura do JSON mudar.
+- A View pede confirmação com `Backup.summary` antes de restaurar e, depois, recarrega `SettingsController`, `ThemeController.reload()` e `HomeController.refresh()` (que roda o motor de recorrência).
 
 ## 5. Motor de recorrência
 
@@ -378,6 +411,8 @@ Todo erro leva um **detalhe técnico** (`AiException.detail`, ex.: `HTTP 400 INV
 | `provider` | Injeção de dependência e `ChangeNotifier` |
 | `intl` | BRL e datas em pt-BR |
 | `fl_chart` | Gráfico de barras de gastos por categoria |
+| `file_picker` | Salvar e abrir o arquivo de backup pelo seletor do sistema (sem permissão extra) |
+| `sqflite_common_ffi` (dev) | SQLite de verdade nos testes do backup (`AppDatabase.openAt(..., factory:)`) |
 | `flutter_launcher_icons` (dev) | Gerar ícones a partir de `assets/brand/` |
 
 Por que REST e não SDKs: a chave é do próprio usuário, sem backend nem Firebase, e não há SDK oficial em Dart para OpenAI e Anthropic. As três APIs REST são estáveis e cabem num cliente `http` só.
@@ -395,6 +430,10 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: "Entendi assim" com produto e lugar opcionais, "Falta a categoria", corrigir valor e categoria tocando, parcelado no crédito, cancelar custo fixo, reserva; "Lançar digitando" diz o que falta e Recebi esconde "Como pagou".
 - `test/transcript_marks_test.dart`: valor, parcelas e lugar destacados na frase falada; dicas que acendem.
+- `test/backup_test.dart`: arquivo (recusa o que não é backup, versão mais nova e tabela danificada; resumo), banco de verdade pelo ffi (exporta e importa igual, sem levar o que é só do aparelho; linha recusada não muda nada; backup antigo usa os padrões e recria categorias) e o controller (cancelar, erro inesperado vira mensagem).
+- `test/settings_backup_test.dart`: Ajustes → Importar mostra o resumo, "Voltar" não muda nada e "Substituir" troca os dados e recarrega nome e tema.
+- `test/fresh_install_test.dart`: o banco só avisa "recém-criado" na primeira abertura; `clearApiKeys` apaga a chave de todos os provedores.
+- `test/voice_view_test.dart`: "Entendi assim" fecha sem lançar pelo X, arrastando o topo do card para baixo ou soltando rápido; arrastar pouco devolve o card ao lugar.
 - `test/recurrences_controller_test.dart`: "Lançado" só com o lançamento do mês no histórico; mês excluído vira "Não lançado" e pode ser lançado de novo.
 - `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, "Para onde foi" (4 maiores + "Outras", ou todas até 5), comparação com o mês anterior, próxima cobrança e meses de reserva.
 - `test/category_chart_test.dart`: uma barra por categoria + "Outras", ícones e rodapé, tocar seleciona e esmaece, seleção acompanha a categoria quando a ordem muda, rodapé abre a categoria, cor fixa por categoria (não pela posição), cores dos dois temas.

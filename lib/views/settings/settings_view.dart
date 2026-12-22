@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../controllers/backup_controller.dart';
+import '../../controllers/home_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../controllers/theme_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/utils/dates.dart';
 import '../../models/ai_config.dart';
+import '../../models/backup.dart';
 import '../widgets/clt_logo.dart';
 import '../widgets/ui.dart';
 import 'api_key_view.dart';
 import 'prompt_settings_view.dart';
 
-/// Ajustes: seu nome (saudação), aparência (claro ou escuro) e a IA (serviço, chave,
-/// modelo e prompt).
+/// Ajustes: seu nome (saudação), aparência (claro ou escuro), a IA (serviço, chave,
+/// modelo e prompt) e o backup (exportar e importar).
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
 
@@ -53,10 +57,42 @@ class _SettingsViewState extends State<SettingsView> {
     _saved(s.userName == null ? 'Nome removido' : 'Nome salvo');
   }
 
+  Future<void> _export(BackupController backup) async {
+    try {
+      if (await backup.export()) _saved('Backup salvo');
+    } on BackupException catch (e) {
+      _saved(e.message);
+    }
+  }
+
+  /// Escolhe o arquivo, mostra o que tem nele e só troca os dados depois do "Substituir".
+  Future<void> _import(BackupController backup) async {
+    final settings = context.read<SettingsController>();
+    final theme = context.read<ThemeController>();
+    final home = context.read<HomeController>();
+    try {
+      final file = await backup.pick();
+      if (file == null || !mounted) return;
+      if (await _confirmImport(context, file) != true || !mounted) return;
+      await backup.restore(file);
+    } on BackupException catch (e) {
+      _saved(e.message);
+      return;
+    }
+    // Tudo mudou: relê os ajustes, o tema e a tela inicial (que já lança os meses devidos).
+    await Future.wait([settings.load(), theme.reload(), home.refresh()]);
+    if (!mounted) return;
+    _name.text = settings.userName ?? '';
+    _model.text = settings.model;
+    _baseUrl.text = settings.baseUrl;
+    _saved('Backup importado');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<SettingsController>();
     final theme = context.watch<ThemeController>();
+    final backup = context.watch<BackupController>();
     final palette = context.palette;
     final p = s.provider;
     // Trocou de provedor: o campo mostra o modelo do novo.
@@ -256,6 +292,64 @@ class _SettingsViewState extends State<SettingsView> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 28),
+                  const SectionLabel('Seus dados'),
+                  const SizedBox(height: 12),
+                  AppCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            IconTile(
+                              icon: Icons.inventory_2_outlined,
+                              background: palette.surfaceRaised,
+                              foreground: palette.textPrimary,
+                              size: 38,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Backup', style: context.text.h3),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Lançamentos, custos fixos, reserva, salários e ajustes '
+                                    'num arquivo. A chave da IA não vai junto.',
+                                    style: context.text.bodyM.copyWith(
+                                      color: palette.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: backup.busy ? null : () => _export(backup),
+                                icon: const Icon(Icons.upload_rounded),
+                                label: const Text('Exportar'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: backup.busy ? null : () => _import(backup),
+                                icon: const Icon(Icons.download_rounded),
+                                label: const Text('Importar'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 40),
                   const Center(child: CltLogo(height: 28)),
                   const SizedBox(height: 8),
@@ -270,6 +364,28 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<bool?> _confirmImport(BuildContext context, Backup backup) {
+    final danger = context.palette.expense;
+    return showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Substituir os dados?'),
+        content: Text(
+          'Backup de ${Dates.toBr(backup.exportedAt.toLocal())}: ${backup.summary}.\n\n'
+          'Tudo o que está neste aparelho será trocado pelo que está no arquivo. '
+          'Para guardar os dados atuais, exporte um backup antes.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Voltar')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text('Substituir', style: TextStyle(color: danger)),
+          ),
+        ],
       ),
     );
   }

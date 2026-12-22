@@ -17,6 +17,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - **Confirmação obrigatória em "Entendi assim"**: só **valor, categoria e data** são obrigatórios; produto e lugar aparecem como **opcionais** (editáveis ali mesmo) e o pagamento é à vista por padrão. Nada de formulário com campos obrigatórios a mais ou abas: o dono pediu explicitamente. O mídia kit mostra "Falta dizer onde foi", mas o lugar continua opcional (RN-05).
 - **Assinaturas, contas fixas e parcelados viram recorrência mensal** e são lançados pelo motor de recorrência. Ficam em **Custos fixos** (aba "Fixos") até a pessoa cancelar, na tela ou por voz ("cancelei a Netflix" → "Cancelar custo fixo?").
 - **"Para onde foi"** na tela inicial (barra empilhada, 4 maiores + "Outras") e o **gráfico de barras com ícone embaixo** (`fl_chart`) na tela "Gastos por categoria". Cor fixa por categoria.
+- **Backup em JSON** (Ajustes → Seus dados, RF-15): exportar tudo e importar **substituindo** os dados, numa transação, depois de confirmar. A chave da IA não vai junto. Mudou o schema? Backups antigos precisam continuar entrando (ARQUITETURA §4.1).
 - **Investimentos = reserva de emergência** (guardar, retirar, corrigir; também por voz). Guardar tira do saldo do mês.
 - Categoria desconhecida vira **Outro** (com o nome sugerido pela IA, se houver).
 - Interface em **pt-BR**, moeda BRL.
@@ -25,7 +26,7 @@ App Flutter **pessoal** de controle financeiro por voz. O usuário fala o gasto,
 - Marca: nome **CLT**, ícone **moeda em traço de tinta sobre o amarelo** (escuro: moeda amarela sobre tinta).
 
 ## Estado do código
-Implementado e verificado: `flutter analyze` sem problemas, 124 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Visual comparado com as telas do mídia kit v2 em renderizações de teste. Ainda não foi conferido num aparelho (critérios do PRD §7).
+Implementado e verificado: `flutter analyze` sem problemas, 143 testes passando, `flutter build apk --debug` e `flutter build ios --no-codesign` ok. Visual comparado com as telas do mídia kit v2 em renderizações de teste. Ainda não foi conferido num aparelho (critérios do PRD §7).
 
 ## Comandos
 ```bash

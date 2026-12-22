@@ -14,6 +14,14 @@ class ThemeController extends ChangeNotifier {
 
   Future<void> toggle() => setDark(!_dark);
 
+  /// Relê o tema salvo (depois de importar um backup).
+  Future<void> reload() async {
+    final dark = await _settings.darkTheme();
+    if (dark == _dark) return;
+    _dark = dark;
+    notifyListeners();
+  }
+
   /// Ajustes → Aparência: Claro ou Escuro.
   Future<void> setDark(bool dark) async {
     if (dark == _dark) return;

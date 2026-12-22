@@ -4,23 +4,39 @@ import 'package:sqflite/sqflite.dart';
 /// Abre o SQLite local, cria o schema e popula as categorias padrão.
 /// Schema documentado em docs/ARQUITETURA.md §4.
 class AppDatabase {
-  AppDatabase._(this.db);
+  AppDatabase._(this.db, {required this.created});
 
   final Database db;
 
+  /// O banco acabou de ser criado: instalação nova (ou dados apagados pelo sistema).
+  final bool created;
+
   static const _name = 'clt.db';
-  static const _version = 4;
+
+  /// Versão do schema. Suba a cada migração (e o backup grava qual era).
+  static const version = 4;
 
   static Future<AppDatabase> open() async {
     final dir = await getDatabasesPath();
-    final db = await openDatabase(
-      p.join(dir, _name),
-      version: _version,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
+    return openAt(p.join(dir, _name));
+  }
+
+  /// Abre (ou cria) o banco em [path]. Os testes passam a fábrica do `sqflite_common_ffi`.
+  static Future<AppDatabase> openAt(String path, {DatabaseFactory? factory}) async {
+    var created = false;
+    final db = await (factory ?? databaseFactory).openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: version,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, version) {
+          created = true;
+          return _onCreate(db, version);
+        },
+        onUpgrade: _onUpgrade,
+      ),
     );
-    return AppDatabase._(db);
+    return AppDatabase._(db, created: created);
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -81,7 +97,18 @@ class AppDatabase {
     _createV2(batch);
     _createV3(batch);
     _createV4(batch);
+    _insertSeedCategories(batch);
+    await batch.commit(noResult: true);
+  }
 
+  /// Recria as categorias padrão que faltarem (ex.: depois de importar um backup antigo).
+  static Future<void> ensureSeedCategories(DatabaseExecutor db) async {
+    final batch = db.batch();
+    _insertSeedCategories(batch, ignoreExisting: true);
+    await batch.commit(noResult: true);
+  }
+
+  static void _insertSeedCategories(Batch batch, {bool ignoreExisting = false}) {
     var order = 0;
     for (final c in _seedCategories) {
       batch.insert('categories', {
@@ -91,9 +118,8 @@ class AppDatabase {
         'icon': c.$4,
         'is_system': 1,
         'sort_order': order++,
-      });
+      }, conflictAlgorithm: ignoreExisting ? ConflictAlgorithm.ignore : null);
     }
-    await batch.commit(noResult: true);
   }
 
   /// Migrações: um `if (oldVersion < N)` por versão, nunca apagando dados (RNF-08).

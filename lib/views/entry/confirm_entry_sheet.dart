@@ -26,6 +26,8 @@ class ConfirmEntrySheet extends StatelessWidget {
     this.onRecordAgain,
     this.showHandle = true,
     this.fill = false,
+    this.onHandleDragUpdate,
+    this.onHandleDragEnd,
   });
 
   final EntryDraft draft;
@@ -41,6 +43,11 @@ class ConfirmEntrySheet extends StatelessWidget {
   /// Ocupa toda a altura recebida: os campos rolam e o aviso e os botões ficam
   /// presos embaixo (tela "Entendi assim" depois da fala).
   final bool fill;
+
+  /// Arrastar o topo do card (tracinho e título). Só com [fill]: quem mostra o card
+  /// move a folha junto com o dedo e decide se fecha.
+  final GestureDragUpdateCallback? onHandleDragUpdate;
+  final GestureDragEndCallback? onHandleDragEnd;
 
   /// Abre o card numa folha. Ao salvar, recarrega a tela inicial e mostra o aviso.
   static Future<bool> show(BuildContext context, EntryDraft draft) async {
@@ -93,6 +100,8 @@ class ConfirmEntrySheet extends StatelessWidget {
       onRecordAgain: onRecordAgain,
       showHandle: showHandle,
       fill: fill,
+      onHandleDragUpdate: onHandleDragUpdate,
+      onHandleDragEnd: onHandleDragEnd,
     ),
   );
 }
@@ -104,6 +113,8 @@ class _Card extends StatelessWidget {
     required this.showHandle,
     required this.fill,
     this.onRecordAgain,
+    this.onHandleDragUpdate,
+    this.onHandleDragEnd,
   });
 
   final VoidCallback onSaved;
@@ -111,6 +122,8 @@ class _Card extends StatelessWidget {
   final VoidCallback? onRecordAgain;
   final bool showHandle;
   final bool fill;
+  final GestureDragUpdateCallback? onHandleDragUpdate;
+  final GestureDragEndCallback? onHandleDragEnd;
 
   Future<void> _confirm(BuildContext context, EntryFormController c) async {
     FocusScope.of(context).unfocus();
@@ -130,7 +143,7 @@ class _Card extends StatelessWidget {
         : 'Confira o lançamento';
 
     final note = c.loading || c.isCancelFixed || c.isReserve ? null : _entryNote(context, c);
-    final content = Column(
+    final header = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -149,6 +162,12 @@ class _Card extends StatelessWidget {
             if (!c.loading && !c.isCancelFixed && !c.isReserve) _StatusPill(controller: c),
           ],
         ),
+      ],
+    );
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         const SizedBox(height: 16),
         if (c.loading)
           const Padding(
@@ -211,11 +230,18 @@ class _Card extends StatelessWidget {
         top: false,
         child: fill
             ? Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: SingleChildScrollView(child: content)),
+                    // O topo fica parado e é onde se arrasta para baixo para fechar.
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragUpdate: onHandleDragUpdate,
+                      onVerticalDragEnd: onHandleDragEnd,
+                      child: Padding(padding: const EdgeInsets.only(top: 10), child: header),
+                    ),
+                    Expanded(child: SingleChildScrollView(child: body)),
                     const SizedBox(height: 12),
                     if (note != null) ...[note, const SizedBox(height: 16)],
                     actions,
@@ -227,7 +253,8 @@ class _Card extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    content,
+                    header,
+                    body,
                     if (note != null) ...[const SizedBox(height: 18), note],
                     const SizedBox(height: 16),
                     actions,

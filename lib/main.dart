@@ -8,7 +8,8 @@ import 'core/theme/app_theme.dart';
 import 'data/database/app_database.dart';
 import 'data/repositories/settings_repository.dart';
 
-/// Bootstrap: locale pt_BR, abre o banco, lê o tema salvo e roda o app.
+/// Bootstrap: locale pt_BR, abre o banco, limpa chaves de uma instalação anterior, lê o tema
+/// salvo e roda o app.
 /// O motor de recorrência roda no primeiro `HomeController.refresh()`.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,9 @@ Future<void> main() async {
   await initializeDateFormatting('pt_BR');
 
   final database = await AppDatabase.open();
-  final dark = await SettingsRepository(database).darkTheme();
+  final settings = SettingsRepository(database);
+  if (database.created) await settings.clearApiKeys();
+  final dark = await settings.darkTheme();
   SystemChrome.setSystemUIOverlayStyle(
     AppTheme.overlayFor(dark ? Brightness.dark : Brightness.light),
   );

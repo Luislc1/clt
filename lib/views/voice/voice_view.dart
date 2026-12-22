@@ -11,6 +11,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../entry/confirm_entry_sheet.dart';
 import '../widgets/mic_button.dart';
+import '../widgets/ui.dart';
 import 'transcript_marks.dart';
 
 /// Como a tela de voz fechou.
@@ -76,12 +77,15 @@ class _VoiceViewState extends State<VoiceView> {
             ? _Understood(
                 key: ObjectKey(draft),
                 transcript: v.transcript,
-                child: ConfirmEntrySheet(
+                onClose: () => _close(),
+                sheet: (onDragUpdate, onDragEnd) => ConfirmEntrySheet(
                   draft: draft,
                   onSaved: () => _close(VoiceResult.saved),
                   onClose: () => _close(),
                   onRecordAgain: () => v.start(),
                   fill: true,
+                  onHandleDragUpdate: onDragUpdate,
+                  onHandleDragEnd: onDragEnd,
                 ),
               )
             : _Listening(
@@ -623,16 +627,65 @@ class _DarkCircle extends StatelessWidget {
   );
 }
 
-/// "Entendi assim": o balão do que foi dito em cima e o card branco subindo de baixo.
-class _Understood extends StatelessWidget {
-  const _Understood({super.key, required this.transcript, required this.child});
+/// "Entendi assim": o X e o balão do que foi dito em cima, e o card branco subindo de baixo.
+/// O X fecha sem lançar; arrastar o topo do card para baixo também (RF-03).
+class _Understood extends StatefulWidget {
+  const _Understood({
+    super.key,
+    required this.transcript,
+    required this.onClose,
+    required this.sheet,
+  });
 
   final String transcript;
-  final Widget child;
+  final VoidCallback onClose;
+
+  /// O card, que recebe o que fazer quando o topo dele é arrastado.
+  final Widget Function(GestureDragUpdateCallback, GestureDragEndCallback) sheet;
+
+  /// Arrastou mais que isso da altura do card, ou soltou rápido para baixo: fecha.
+  static const closeFraction = 0.25;
+  static const closeVelocity = 700.0;
+
+  @override
+  State<_Understood> createState() => _UnderstoodState();
+}
+
+class _UnderstoodState extends State<_Understood> with SingleTickerProviderStateMixin {
+  // Quanto o card desceu, em pixels.
+  late final _offset = AnimationController.unbounded(vsync: this);
+  double _cardHeight = 0;
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _offset.dispose();
+    super.dispose();
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    if (_closing) return;
+    _offset.value = math.max(0, _offset.value + d.delta.dy);
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    if (_closing) return;
+    final fast = (d.primaryVelocity ?? 0) > _Understood.closeVelocity;
+    if (fast || _offset.value > _cardHeight * _Understood.closeFraction) {
+      _closing = true;
+      _offset
+          .animateTo(_cardHeight, duration: const Duration(milliseconds: 180), curve: Curves.easeIn)
+          // Só fecha se a animação terminar (cancelada, a tela já saiu por outro caminho).
+          .then((_) => mounted ? widget.onClose() : null);
+    } else {
+      _offset.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final said = widget.transcript.trim();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppTheme.overlayFor(Theme.of(context).brightness),
       child: Material(
@@ -642,46 +695,68 @@ class _Understood extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (transcript.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(36, 14, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Você disse',
-                        style: AppText.bodyS.copyWith(
-                          color: p.textSecondary,
-                          fontWeight: FontWeight.w600,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        CircleIconButton(
+                          icon: Icons.close_rounded,
+                          tooltip: 'Fechar',
+                          onPressed: widget.onClose,
                         ),
-                      ),
+                        const Spacer(),
+                        if (said.isNotEmpty)
+                          Text(
+                            'Você disse',
+                            style: AppText.bodyS.copyWith(
+                              color: p.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (said.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Container(
+                        margin: const EdgeInsets.only(left: 16),
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
                         decoration: BoxDecoration(
                           color: p.night,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '“${transcript.trim()}”',
+                          '“$said”',
                           style: AppText.bodyL.copyWith(color: p.onNight),
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
-                  ),
-                )
-              else
-                const SizedBox(height: 24),
+                  ],
+                ),
+              ),
               Expanded(
-                child: Material(
-                  color: p.surface,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    _cardHeight = box.maxHeight;
+                    return AnimatedBuilder(
+                      animation: _offset,
+                      builder: (context, child) =>
+                          Transform.translate(offset: Offset(0, _offset.value), child: child),
+                      child: Material(
+                        color: p.surface,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: widget.sheet(_onDragUpdate, _onDragEnd),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],

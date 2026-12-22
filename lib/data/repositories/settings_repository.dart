@@ -19,7 +19,10 @@ class SettingsRepository {
   static const _promptSystemKey = 'prompt_system';
   static const _promptInputKey = 'prompt_input';
   static const _promptOutputKey = 'prompt_output';
-  static const _onboardingKey = 'onboarding_done';
+
+  /// Só deste aparelho: o backup não leva nem traz.
+  static const onboardingKey = 'onboarding_done';
+  static const _onboardingKey = onboardingKey;
   static const _themeKey = 'theme';
   static const _userNameKey = 'user_name';
 
@@ -38,6 +41,10 @@ class SettingsRepository {
   Future<void> saveApiKey(AiProvider p, String key) =>
       _secure.write(key: _apiKeyKey(p), value: key.trim());
   Future<void> deleteApiKey(AiProvider p) => _secure.delete(key: _apiKeyKey(p));
+
+  /// Apaga todas as chaves. O iOS guarda o Keychain mesmo depois de o app ser apagado e o
+  /// devolve na reinstalação (inclusive pelo TestFlight). Numa instalação nova, nada deve vir.
+  Future<void> clearApiKeys() => _secure.deleteAll();
 
   // ---- modelo e endereço (SQLite) ----
   Future<String> model(AiProvider p) async => (await _get(_modelKey(p))) ?? p.defaultModel;
