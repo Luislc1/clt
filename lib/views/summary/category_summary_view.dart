@@ -2,14 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/home_controller.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/dates.dart';
 import '../../core/utils/money.dart';
 import '../history/history_view.dart';
-import '../widgets/category_bar.dart';
+import '../widgets/category_chart.dart';
 import '../widgets/glass_card.dart';
 
-/// Resumo por categoria do mês: ordem decrescente, barra proporcional e percentual (RF-10).
+/// Gráfico completo por categoria do mês: todas, em ordem decrescente (RF-10).
 class CategorySummaryView extends StatelessWidget {
   const CategorySummaryView({super.key});
 
@@ -41,12 +42,22 @@ class CategorySummaryView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          for (final c in home.byCategory)
-            CategoryBar(
-              total: c,
-              percent: home.percentOf(c),
-              onTap: () => HistoryView.open(context, month: home.month, categoryId: c.categoryId),
+          if (home.byCategory.isEmpty)
+            Text(
+              'Nenhuma saída neste mês.',
+              style: context.text.bodyM.copyWith(color: context.palette.textSecondary),
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            TopCategoryHeadline(top: home.byCategory.first, totalCents: home.expenseTotalCents),
+            const SizedBox(height: 10),
+            CategoryChart(
+              totals: home.byCategory,
+              totalCents: home.expenseTotalCents,
+              onTapCategory: (c) =>
+                  HistoryView.open(context, month: home.month, categoryId: c.categoryId),
             ),
+          ],
         ],
       ),
     );

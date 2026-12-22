@@ -44,6 +44,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.glassHighlight,
     required this.divider,
     required this.shade,
+    required this.chartAccent,
+    required this.chartMuted,
   });
 
   /// Fundo das telas.
@@ -86,6 +88,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Pílulas dentro do cartão de saldo.
   final Color shade;
 
+  /// Gráfico de categorias: a barra em destaque (maior gasto), ≥ 3:1 sobre o fundo.
+  final Color chartAccent;
+
+  /// Gráfico de categorias: as demais barras (contexto, recuadas).
+  final Color chartMuted;
+
   /// Claro (padrão): branco, texto verde-quase-preto, ouro escuro para texto.
   /// Contraste ≥ 4,5:1 sobre branco e sobre `surfaceRaised` para todo texto.
   static const light = AppPalette(
@@ -110,6 +118,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: Color(0xB3FFFFFF),
     divider: Color(0x140E1B14), // texto 8%
     shade: Color(0x0D0E1B14), // texto 5%
+    chartAccent: Color(0xFFA7720F), // ouro escuro, 4,2:1 sobre branco
+    chartMuted: Color(0xFFB8C2BD),
   );
 
   /// Escuro: o verde-noite original do mídia kit.
@@ -135,6 +145,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: Color(0x29FFFFFF), // branco 16%
     divider: Color(0x14FFFFFF), // branco 8%
     shade: Color(0x61000000), // preto 38%
+    chartAccent: Color(0xFFF7C843), // ouro, 12:1 sobre verde-noite
+    chartMuted: Color(0xFF46564E),
   );
 
   List<Color> get _all => [
@@ -159,6 +171,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight,
     divider,
     shade,
+    chartAccent,
+    chartMuted,
   ];
 
   static AppPalette _fromList(List<Color> c) => AppPalette(
@@ -183,6 +197,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glassHighlight: c[18],
     divider: c[19],
     shade: c[20],
+    chartAccent: c[21],
+    chartMuted: c[22],
   );
 
   @override

@@ -78,7 +78,7 @@ lib/
         ├── glass_card.dart
         ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
         ├── category_icon.dart              # CategoryIcon + MoneyText
-        ├── category_bar.dart
+        ├── category_chart.dart             # gráfico de barras ordenadas por categoria
         ├── entry_tile.dart
         └── mic_button.dart
 test/
@@ -90,6 +90,7 @@ test/
 ├── confirm_entry_sheet_test.dart
 ├── home_controller_test.dart
 ├── investments_controller_test.dart
+├── category_chart_test.dart
 ├── dismiss_keyboard_test.dart
 └── theme_controller_test.dart
 tool/
@@ -334,6 +335,7 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 - `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
 - `test/confirm_entry_sheet_test.dart`: o card mostra só os três itens, corrige valor e categoria tocando, manual com Despesa/Receita.
 - `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos.
+- `test/category_chart_test.dart`: maior em destaque, valores e % escritos, "Outras", comprimento relativo à maior, cores nos dois temas.
 - `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.
 - `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema, microfone vermelho.
 - Rodar: `flutter test`.

@@ -41,6 +41,8 @@ O app tem **tema claro (padrão)** e **tema escuro**, trocados pelo botão de so
 | **`record`** · Vermelho | `#D92D20` | `#E5484D` | **Botão de voz** e gravação (ícone branco) |
 | `income` · Entrada | `#0E7A43` | `#6FD3A8` | Só em valores de receita |
 | `expense` · Saída | `#C2410C` | `#FF8A6B` | Só em valores de despesa e erros de campo |
+| `chartAccent` | `#A7720F` | `#F7C843` | Gráfico de categorias: a barra da maior categoria (≥ 3:1 sobre o fundo) |
+| `chartMuted` | `#B8C2BD` | `#46564E` | Gráfico de categorias: as demais barras (contexto) |
 
 Cores fixas da marca (`AppColors`), iguais nos dois temas: moeda `gold` `#F7C843`, `goldLight` `#FFE28A`, `goldDeep` `#C98A12` (aro e cifrão; também as barras de categoria no tema claro) e `brandGreen` `#13924C` (fundo do ícone).
 
@@ -81,5 +83,6 @@ Valores sempre em mono, para os números alinharem na lista.
 | Botão principal | `FilledButton` do tema | altura 52, raio 14, ouro com texto escuro |
 | Botão secundário | `OutlinedButton` do tema | vidro 6%, borda 14% |
 | Chip de categoria | `ChoiceChip` do tema | pílula, borda 14%, selecionado em ouro |
+| Gráfico de categorias | `lib/views/widgets/category_chart.dart` | barras horizontais ordenadas, 10 px, ponta direita com raio 4, presas à esquerda; a maior em `chartAccent`, as outras em `chartMuted`; valor e % escritos em cada linha; 5 maiores + "Outras" na tela inicial. Sem cor por categoria (14 categorias; a cor mudaria de mês para mês) |
 | Ícone de categoria | `lib/views/widgets/category_icon.dart` | 40 px, fundo `surfaceRaised`, ícone ouro |
 | Moeda / logo | `lib/views/widgets/clt_logo.dart` | `CltSymbol` e `CltLogo`, desenhados em código, iguais aos SVGs |

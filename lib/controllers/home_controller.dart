@@ -36,11 +36,16 @@ class HomeController extends ChangeNotifier {
 
   int get expenseTotalCents => byCategory.fold(0, (sum, c) => sum + c.totalCents);
 
-  /// Percentual (0–100) de uma categoria no total de saídas do mês.
-  double percentOf(CategoryTotal c) {
-    final total = expenseTotalCents;
-    return total == 0 ? 0 : c.totalCents * 100 / total;
-  }
+  /// Quantas categorias o gráfico da tela inicial mostra; o resto vira "Outras".
+  static const chartTop = 5;
+
+  List<CategoryTotal> get topCategories => byCategory.take(chartTop).toList();
+
+  List<CategoryTotal> get _tail => byCategory.skip(chartTop).toList();
+
+  int get otherCategoriesCents => _tail.fold(0, (sum, c) => sum + c.totalCents);
+
+  int get otherCategoriesCount => _tail.length;
 
   /// Lança recorrências devidas e recarrega. Chamar na abertura e ao voltar do 2º plano.
   Future<void> refresh() async {

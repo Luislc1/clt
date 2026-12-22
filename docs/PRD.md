@@ -127,7 +127,7 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 ### RF-08 · Tela inicial
 - AppBar com a moeda, o seletor de mês (padrão: mês atual), o botão de **tema** (lua no claro, sol no escuro) e Ajustes.
 - Cartão de saldo (vidro): saldo do mês, salário do mês (RF-12), outras entradas (se houver) e duas pílulas: **Custos fixos** (total por mês; toque abre a tela de custos fixos) e **Saídas**.
-- Resumo por categoria (5 maiores) com link para a tela completa (RF-10).
+- **Gráfico de gastos por categoria** (RF-10): a frase "Você mais gastou com Alimentação: 38% das saídas do mês", as 5 maiores categorias e o resto em "Outras", com link para o gráfico completo.
 - Lista dos últimos lançamentos do mês, com ícone da categoria, descrição, lugar, data e valor (saídas em coral, entradas em verde), e link para o histórico completo.
 - Botão de voz **vermelho** fixo na parte de baixo (vermelho = gravar, nos dois temas).
 
@@ -149,8 +149,12 @@ Como esses gastos ficam no cartão por vários meses, eles viram **custo mensal*
 - Tocar num lançamento abre o mesmo card, para corrigir valor, categoria e data.
 - Excluir pede confirmação. Excluir um lançamento gerado por recorrência não cancela a recorrência, e o mês excluído não é lançado de novo.
 
-### RF-10 · Resumo por categoria
-- Total gasto no mês por categoria, em ordem decrescente, com barra proporcional e percentual.
+### RF-10 · Gráfico de gastos por categoria
+- Barras horizontais em ordem decrescente: a maior categoria em destaque (ouro) e as outras recuadas. O comprimento é relativo à maior; valor e percentual das saídas ficam escritos em cada linha.
+- Acima, a resposta direta: "Você mais gastou com **Alimentação**: 38% das saídas do mês."
+- Tela inicial: 5 maiores + "Outras (n)". Tela "Gastos por categoria": todas.
+- Tocar numa categoria abre o histórico filtrado por ela.
+- Por que barras e não pizza: comparar e ordenar valores próximos é mais exato em barras numa mesma base, e uma cor só evita que a cor de uma categoria mude de um mês para outro.
 
 ### RF-11 · Sem internet
 - Sem internet, o botão de voz mostra "Sem conexão: lance manualmente" e abre o lançamento manual.

@@ -18,7 +18,7 @@ import '../settings/settings_view.dart';
 import '../summary/category_summary_view.dart';
 import '../voice/voice_sheet.dart';
 import 'salary_sheet.dart';
-import '../widgets/category_bar.dart';
+import '../widgets/category_chart.dart';
 import '../widgets/category_icon.dart';
 import '../widgets/clt_logo.dart';
 import '../widgets/entry_tile.dart';
@@ -438,36 +438,39 @@ class _Pill extends StatelessWidget {
   );
 }
 
+/// Gráfico "onde mais gastei": 5 maiores categorias e o resto em "Outras".
 class _CategoryBreakdown extends StatelessWidget {
   const _CategoryBreakdown({required this.home});
   final HomeController home;
 
-  static const _shown = 5;
+  void _openAll(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategorySummaryView()));
 
   @override
   Widget build(BuildContext context) {
+    final hasMore = home.otherCategoriesCount > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(child: Text('Por categoria', style: context.text.h3)),
-            if (home.byCategory.length > _shown)
-              TextButton(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const CategorySummaryView())),
-                child: const Text('Ver todas'),
-              ),
+            Expanded(child: Text('Gastos por categoria', style: context.text.h3)),
+            if (hasMore)
+              TextButton(onPressed: () => _openAll(context), child: const Text('Ver todas')),
           ],
         ),
-        const SizedBox(height: 12),
-        for (final c in home.byCategory.take(_shown))
-          CategoryBar(
-            total: c,
-            percent: home.percentOf(c),
-            onTap: () => HistoryView.open(context, month: home.month, categoryId: c.categoryId),
-          ),
+        const SizedBox(height: 4),
+        TopCategoryHeadline(top: home.byCategory.first, totalCents: home.expenseTotalCents),
+        const SizedBox(height: 10),
+        CategoryChart(
+          totals: home.topCategories,
+          totalCents: home.expenseTotalCents,
+          otherCents: home.otherCategoriesCents,
+          otherCount: home.otherCategoriesCount,
+          onTapCategory: (c) =>
+              HistoryView.open(context, month: home.month, categoryId: c.categoryId),
+          onTapOther: () => _openAll(context),
+        ),
       ],
     );
   }

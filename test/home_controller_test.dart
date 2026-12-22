@@ -17,7 +17,10 @@ class _Entries extends Fake implements EntryRepository {
   @override
   Future<List<Entry>> inMonth(DateTime month, {int? categoryId, int? limit}) async => const [];
   @override
-  Future<List<CategoryTotal>> expenseByCategory(DateTime month) async => const [];
+  Future<List<CategoryTotal>> expenseByCategory(DateTime month) async => [
+    for (final (i, cents) in [50000, 30000, 20000, 15000, 10000, 5000, 2000].indexed)
+      CategoryTotal(categoryId: i + 1, name: 'Cat ${i + 1}', icon: 'label', totalCents: cents),
+  ];
 }
 
 class _Recurrences extends Fake implements RecurrenceRepository {
@@ -89,5 +92,14 @@ void main() {
     await home.nextMonth();
     await home.setSalary(null);
     expect(home.summary.salaryCents, isNull);
+  });
+
+  test('gráfico: 5 maiores categorias e o resto somado em "Outras"', () async {
+    final home = HomeController(_Entries(), _Recurrences(), _Salaries(), _Reserve());
+    await home.load();
+    expect(home.topCategories.map((c) => c.name), ['Cat 1', 'Cat 2', 'Cat 3', 'Cat 4', 'Cat 5']);
+    expect(home.otherCategoriesCount, 2);
+    expect(home.otherCategoriesCents, 7000);
+    expect(home.expenseTotalCents, 132000);
   });
 }
