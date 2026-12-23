@@ -12,7 +12,7 @@ trigger: always_on
 - Cada categoria tem uma cor fixa (`p.tone(slug)`: `strong` no gráfico, `tint` no fundo do ícone, `icon` no ícone), igual no ícone, no gráfico e na lista. Nunca pela posição.
 - Entrada e saída (`income` / `expense`) só em valores e avisos de "Falta".
 - Botão desativado sempre diz o motivo ("Falta o valor"). Um número de destaque por tela.
-- Componentes prontos em `lib/views/widgets/ui.dart` (`AppCard`, `PageHeader`, `SectionLabel`, `IconTile`, `CircleIconButton`, `PillSegmented`, `StatusPill`, `InfoBox`, `DashedBox`, `VoiceExamplesCard`). Use-os antes de criar outro.
+- Componentes prontos em `lib/core/widgets/` (exportados por `lib/core/widgets/ui.dart`: `AppCard`, `PageHeader`, `SectionLabel`, `IconTile`, `CircleIconButton`, `PillSegmented`, `StatusPill`, `InfoBox`, `DashedBox`, `HeroRings`, `ThinProgress`, `LinkText`, `VoiceExamplesCard`). Use-os antes de criar outro. Widget usado por uma feature só fica em `views/widgets/` dela.
 - Escala do kit em `AppText` (título 20, cartão 17, linha 14, texto 15/13/12, legenda 11, rótulo 11 em caixa alta). Evite `fontSize` solto.
 - Fontes: Sora (títulos), Inter (interface), JetBrains Mono (valores em R$).
 - Sem emoji na interface. Ícones do Material em contorno (`*_outlined` / `*_rounded`); a aba ativa da barra inferior usa o ícone cheio em amarelo.

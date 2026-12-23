@@ -8,12 +8,12 @@ A referência visual são as telas do mídia kit v2, em `assets/CLT — UX e mí
 
 | Arquivo | Tela no app |
 |---|---|
-| `01 Início.png` | `lib/views/home/home_view.dart` |
-| `02 Gravando.png` | `lib/views/voice/voice_view.dart` (ouvindo) |
-| `03 Entendi assim.png` | `voice_view.dart` + `lib/views/entry/confirm_entry_sheet.dart` |
-| `04 Lançar digitando.png` | `lib/views/entry/manual_entry_view.dart` |
-| `05 Custos fixos.png` | `lib/views/recurrences/recurrences_view.dart` |
-| `06 Reserva.png` | `lib/views/investments/investments_view.dart` |
+| `01 Início.png` | `lib/features/home/views/home_view.dart` |
+| `02 Gravando.png` | `lib/features/voice/views/voice_view.dart` (ouvindo) |
+| `03 Entendi assim.png` | `voice_view.dart` + `lib/features/entries/views/confirm_entry_sheet.dart` |
+| `04 Lançar digitando.png` | `lib/features/entries/views/manual_entry_view.dart` |
+| `05 Custos fixos.png` | `lib/features/recurrences/views/recurrences_view.dart` |
+| `06 Reserva.png` | `lib/features/investments/views/investments_view.dart` |
 | `07 Início · black piano.png` | Início no tema escuro |
 | `Marca e componentes.png` | Cores, tipografia, ícone, botão de voz, botões e chips |
 

@@ -1,11 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'app_colors.dart';
+import 'package:clt/core/theme/app_colors.dart';
 
-/// Tipografia do mídia kit: Sora (títulos), Inter (interface), JetBrains Mono (valores).
-/// Fontes empacotadas em assets/fonts (declaradas no pubspec.yaml).
-///
-/// Estes estilos não têm cor: nas telas use `context.text`, que aplica a cor do tema.
 class AppText {
   AppText._();
 
@@ -21,7 +17,6 @@ class AppText {
     height: 1.1,
   );
 
-  /// Título de tela ("Custos fixos", "Lançar digitando").
   static const title = TextStyle(
     fontFamily: display,
     fontSize: 20,
@@ -30,7 +25,6 @@ class AppText {
     height: 1.15,
   );
 
-  /// Título de cartão ("Para onde foi", "Lançamentos").
   static const h2 = TextStyle(
     fontFamily: display,
     fontSize: 17,
@@ -38,18 +32,14 @@ class AppText {
     letterSpacing: -0.2,
   );
 
-  /// Título de linha ("Aluguel", "Combustível").
   static const h3 = TextStyle(fontFamily: display, fontSize: 14, fontWeight: FontWeight.w600);
 
-  // Escala do mídia kit v2 (pt numa tela de 390): texto 15 / 13 / 12, legenda 11.
   static const bodyL = TextStyle(fontFamily: body, fontSize: 15, height: 1.4);
   static const bodyM = TextStyle(fontFamily: body, fontSize: 13, height: 1.4);
   static const bodyS = TextStyle(fontFamily: body, fontSize: 12, height: 1.35);
 
-  /// Legenda: status ("Lançado"), rótulos da barra, nomes embaixo dos ícones.
   static const caption = TextStyle(fontFamily: body, fontSize: 11, height: 1.3);
 
-  /// Rótulo de seção em caixa alta ("HOJE", "CATEGORIA").
   static const label = TextStyle(
     fontFamily: body,
     fontSize: 11,
@@ -58,7 +48,6 @@ class AppText {
   );
   static const button = TextStyle(fontFamily: body, fontSize: 15, fontWeight: FontWeight.w700);
 
-  /// O número da tela ("Um número por vez"): saldo, total comprometido, reserva.
   static const moneyHero = TextStyle(
     fontFamily: mono,
     fontSize: 34,
@@ -73,15 +62,12 @@ class AppText {
     letterSpacing: -0.6,
   );
 
-  /// Valor dos cartões pequenos ("1.176,66/mês", "8,4 meses").
   static const moneyL = TextStyle(fontFamily: mono, fontSize: 16, fontWeight: FontWeight.w500);
 
-  /// Valor nas listas ("−66,68").
   static const moneyM = TextStyle(fontFamily: mono, fontSize: 14, fontWeight: FontWeight.w500);
   static const moneyS = TextStyle(fontFamily: mono, fontSize: 12.5);
 }
 
-/// Os estilos de [AppText] já com a cor do tema atual.
 class AppTextStyles {
   const AppTextStyles(this.p);
 
@@ -99,12 +85,10 @@ class AppTextStyles {
   TextStyle get moneyXL => AppText.moneyXL.copyWith(color: p.textPrimary);
   TextStyle get moneyL => AppText.moneyL.copyWith(color: p.textPrimary);
 
-  /// Valores médios e pequenos herdam a cor de quem os usa (entrada/saída).
   TextStyle get moneyM => AppText.moneyM;
   TextStyle get moneyS => AppText.moneyS;
 }
 
 extension AppTextContext on BuildContext {
-  /// Estilos de texto com a cor do tema atual.
   AppTextStyles get text => AppTextStyles(palette);
 }

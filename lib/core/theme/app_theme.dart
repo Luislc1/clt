@@ -1,33 +1,29 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_colors.dart';
-import 'app_text.dart';
+import 'package:clt/core/theme/app_colors.dart';
+import 'package:clt/core/theme/app_text.dart';
 
-/// Temas do CLT (mídia kit v2): claro (padrão) e escuro "black piano", da mesma [AppPalette].
 class AppTheme {
   AppTheme._();
 
   static ThemeData light() => _build(AppPalette.light, Brightness.light);
   static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
 
-  /// Raio dos botões grandes.
   static const buttonRadius = 18.0;
 
-  /// Barra de status e de navegação do sistema combinando com o tema.
   static SystemUiOverlayStyle overlayFor(Brightness b) {
     final p = b == Brightness.dark ? AppPalette.dark : AppPalette.light;
     final icons = b == Brightness.dark ? Brightness.light : Brightness.dark;
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: icons,
-      statusBarBrightness: b, // iOS: brilho do fundo, não dos ícones
+      statusBarBrightness: b,
       systemNavigationBarColor: p.navFill,
       systemNavigationBarIconBrightness: icons,
     );
   }
 
-  /// Barras do sistema sobre a tela de gravação (sempre escura).
   static const voiceOverlay = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
@@ -40,7 +36,6 @@ class AppTheme {
     final isDark = b == Brightness.dark;
     final scheme = ColorScheme(
       brightness: b,
-      // Destaques do Material (calendário, seleção): tinta no claro, ouro no escuro.
       primary: isDark ? p.accent : p.ink,
       onPrimary: isDark ? p.onAccent : p.onInk,
       secondary: p.accent,
@@ -94,7 +89,6 @@ class AppTheme {
         labelSmall: t.label,
       ),
       iconTheme: IconThemeData(color: p.textPrimary),
-      // Principal: amarelo da moeda. Desativado: cinza, com o texto dizendo o que falta.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: p.accent,
@@ -107,7 +101,6 @@ class AppTheme {
           elevation: 0,
         ),
       ),
-      // Secundário: fundo claro com borda.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: p.textPrimary,
@@ -160,7 +153,6 @@ class AppTheme {
         selectionHandleColor: isDark ? p.accent : AppColors.goldDeep,
         selectionColor: p.accent.withValues(alpha: 0.4),
       ),
-      // Chips: selecionado em tinta com texto branco; os outros brancos com borda.
       chipTheme: ChipThemeData(
         color: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? p.ink : p.surface,
@@ -225,7 +217,6 @@ class AppTheme {
         textStyle: t.bodyM,
         shape: RoundedRectangleBorder(borderRadius: fieldRadius),
       ),
-      // Aviso flutuante no cartão escuro (tinta no claro).
       snackBarTheme: SnackBarThemeData(
         backgroundColor: p.night,
         contentTextStyle: AppText.bodyM.copyWith(color: p.onNight, fontWeight: FontWeight.w500),

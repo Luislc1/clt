@@ -3,23 +3,24 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
-import 'core/theme/app_theme.dart';
-import 'data/database/app_database.dart';
-import 'data/repositories/settings_repository.dart';
+import 'package:clt/app/app_dependencies.dart';
+import 'package:clt/app/clt_app.dart';
+import 'package:clt/app/fresh_install_cleanup.dart';
+import 'package:clt/core/database/app_database.dart';
+import 'package:clt/core/storage/secure_secret_store.dart';
+import 'package:clt/core/storage/sqlite_key_value_store.dart';
+import 'package:clt/core/theme/app_theme.dart';
+import 'package:clt/features/assistant/data/secure_api_key_repository.dart';
+import 'package:clt/features/settings/data/key_value_theme_repository.dart';
 
-/// Bootstrap: locale pt_BR, abre o banco, limpa chaves de uma instalação anterior, lê o tema
-/// salvo e roda o app.
-/// O motor de recorrência roda no primeiro `HomeController.refresh()`.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Intl.defaultLocale = 'pt_BR';
   await initializeDateFormatting('pt_BR');
 
-  final database = await AppDatabase.open();
-  final settings = SettingsRepository(database);
-  if (database.created) await settings.clearApiKeys();
-  final dark = await settings.darkTheme();
+  final database = await AppDatabase.open(seeders: AppDependencies.seeders);
+  await const FreshInstallCleanup(SecureApiKeyRepository(SecureSecretStore())).run(database);
+  final dark = await KeyValueThemeRepository(SqliteKeyValueStore(database)).isDark();
   SystemChrome.setSystemUIOverlayStyle(
     AppTheme.overlayFor(dark ? Brightness.dark : Brightness.light),
   );

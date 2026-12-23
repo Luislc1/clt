@@ -61,6 +61,6 @@ dart run flutter_launcher_icons                    # aplica no Android e no iOS
 ## 6. Verificado neste repositório
 
 - `flutter analyze`: sem problemas.
-- `flutter test`: 143 testes passando.
+- `flutter test`: 489 testes passando (unidade, repositório com SQLite de verdade e widget), todos no estilo AAA.
 - `flutter build apk --debug`: ok.
 - `flutter build ios --debug --no-codesign`: ok.

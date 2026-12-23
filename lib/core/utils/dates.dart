@@ -1,6 +1,5 @@
 import 'package:intl/intl.dart';
 
-/// Datas no banco: 'AAAA-MM-DD'. Mês de referência: 'AAAA-MM' (RN-02).
 class Dates {
   Dates._();
 
@@ -34,7 +33,6 @@ class Dates {
 
   static String monthLabel(DateTime d) => _capitalize(_monthYear.format(d));
 
-  /// Cabeçalho de dia no histórico: "Hoje", "Ontem" ou "Sexta-feira, 18 de dezembro".
   static String dayHeader(DateTime d, {DateTime? today}) {
     final t = today ?? Dates.today();
     final day = DateTime(d.year, d.month, d.day);
@@ -43,7 +41,6 @@ class Dates {
     return _capitalize(_weekdayDay.format(day));
   }
 
-  /// Data curta no card de confirmação: "Hoje", "Ontem", "Amanhã" ou "18/12/2026".
   static String shortDay(DateTime d, {DateTime? today}) {
     final t = today ?? Dates.today();
     final day = DateTime(d.year, d.month, d.day);
@@ -56,20 +53,16 @@ class Dates {
   static final DateFormat _month = DateFormat('MMMM', 'pt_BR');
   static final DateFormat _monthShort = DateFormat('MMM', 'pt_BR');
 
-  /// "dezembro"
   static String monthName(DateTime d) => _month.format(d);
 
-  /// "Dezembro" (com o ano se não for o ano de hoje: "Dezembro 2025").
   static String monthTitle(DateTime d, {DateTime? today}) {
     final t = today ?? Dates.today();
     final name = _capitalize(monthName(d));
     return d.year == t.year ? name : '$name ${d.year}';
   }
 
-  /// "dez" (sem ponto), para a linha do tempo das parcelas.
   static String monthShort(DateTime d) => _monthShort.format(d).replaceAll('.', '');
 
-  /// "Hoje", "Ontem" ou "15 de dez." (com o ano se for outro ano): listas e histórico.
   static String compactDay(DateTime d, {DateTime? today}) {
     final t = today ?? Dates.today();
     final day = DateTime(d.year, d.month, d.day);
@@ -78,7 +71,6 @@ class Dates {
     return day.year == t.year ? toDayMonth(day) : '${toDayMonth(day)} ${day.year}';
   }
 
-  /// "Hoje, 22 de dez.", "Ontem, 21 de dez.", "15 de dez." (com o ano se for outro ano).
   static String friendlyDay(DateTime d, {DateTime? today}) {
     final t = today ?? Dates.today();
     final day = DateTime(d.year, d.month, d.day);
@@ -100,7 +92,6 @@ class Dates {
 
   static DateTime addMonths(DateTime d, int months) => DateTime(d.year, d.month + months, 1);
 
-  /// Dia de cobrança limitado ao último dia do mês (dia 31 em fevereiro -> 28/29).
   static DateTime billingDate(int year, int month, int billingDay) {
     final day = billingDay.clamp(1, daysInMonth(year, month));
     return DateTime(year, month, day);

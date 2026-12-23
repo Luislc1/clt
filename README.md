@@ -179,23 +179,32 @@ Frase falada (pode ter erros do reconhecimento de voz): {frase}
 - Uma caixa vazia, ou igual ao padrão, conta como padrão. Assim, quando uma atualização do app melhorar o prompt, você recebe a melhoria nas caixas que não mudou.
 - O prompt vai para o serviço de IA junto com a sua fala. Não escreva nele senhas nem dados que você não mandaria para esse serviço.
 
-Para quem programa: os textos padrão ficam em [`lib/services/expense_prompt.dart`](lib/services/expense_prompt.dart), e a validação da resposta, em [`lib/services/ai/expense_parser.dart`](lib/services/ai/expense_parser.dart). Os detalhes estão em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) §6.
+Para quem programa: os textos padrão ficam em [`lib/features/assistant/services/expense_prompt.dart`](lib/features/assistant/services/expense_prompt.dart), e a validação da resposta, em [`lib/features/assistant/services/expense_parser.dart`](lib/features/assistant/services/expense_parser.dart). Os detalhes estão em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) §6.
 
 ## Arquitetura
 
-MVC com `provider`: `models/` + `data/` + `services/` (Model), `controllers/` (`ChangeNotifier`) e `views/` (widgets).
+Organizado por funcionalidade. Cada feature tem a própria pasta com as camadas MVC (`models/`, `data/`, `services/`, `controllers/`, `views/`), e as dependências passam por contratos (`abstract interface class`) ligados num lugar só, seguindo os princípios SOLID.
 
 ```
 lib/
-├── core/         tema, cores, tipografia, dinheiro e datas
-├── models/       lançamento, recorrência, categoria, rascunho, totais
-├── data/         SQLite e repositórios
-├── services/     voz, IA (Gemini, OpenAI, Claude), conectividade, motor de recorrência
-├── controllers/  estado das telas
-└── views/        telas e widgets
+├── app/          montagem: dependências, MaterialApp, primeira abertura
+├── core/         banco, armazenamento, tema, dinheiro, datas e widgets comuns
+└── features/
+    ├── assistant/    IA (Gemini, OpenAI, Claude), chave e prompt
+    ├── backup/       exportar e importar os dados
+    ├── categories/   categorias
+    ├── entries/      lançamentos, "Entendi assim" e lançar digitando
+    ├── history/      histórico
+    ├── home/         tela inicial e gráficos
+    ├── investments/  reserva de emergência
+    ├── recurrences/  custos fixos e motor de recorrência
+    ├── salary/       salário do mês
+    ├── settings/     tema e nome
+    └── voice/        gravação e transcrição
+test/             espelha lib/, testes no estilo AAA (Arrange, Act, Assert)
 ```
 
-Dinheiro sempre em centavos inteiros, datas em `AAAA-MM-DD`, chave da API só no armazenamento seguro. Mais em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+Dinheiro sempre em centavos inteiros, datas em `AAAA-MM-DD`, chave da API só no armazenamento seguro. O código não tem comentários: os nomes dizem a intenção. Mais em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 ## Documentação
 

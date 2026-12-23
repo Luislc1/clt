@@ -1,49 +1,39 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Cores fixas da marca, iguais nos dois temas (docs/midia-kit/tokens.json).
-/// Use direto só para desenhar a moeda, o ícone e a tela de gravação; telas usam `context.palette`.
 class AppColors {
   AppColors._();
 
-  // Mídia kit v2
-  static const ink = Color(0xFF10201A); // Tinta
-  static const paper = Color(0xFFF4F6F1); // Fundo
+  static const ink = Color(0xFF10201A);
+  static const paper = Color(0xFFF4F6F1);
 
-  // Moeda
-  static const gold = Color(0xFFF7C948); // Moeda
-  static const goldLight = Color(0xFFFFE08A); // brilho
-  static const goldDeep = Color(0xFFE9A800); // aro
-  static const coinInk = Color(0xFF7A4E00); // cifrão
+  static const gold = Color(0xFFF7C948);
+  static const goldLight = Color(0xFFFFE08A);
+  static const goldDeep = Color(0xFFE9A800);
+  static const coinInk = Color(0xFF7A4E00);
 
-  // Tela de gravação: escura nos dois temas, com o brilho vermelho embaixo.
   static const voiceBackground = Color(0xFF0E1A14);
   static const voiceGlow = Color(0xFF3A1512);
-  static const voiceRaised = Color(0xFF1C2722); // botão fechar, chips de dica
+  static const voiceRaised = Color(0xFF1C2722);
   static const voiceBorder = Color(0xFF2B3832);
-  static const voicePill = Color(0xFF32201B); // "Ouvindo · 0:06"
+  static const voicePill = Color(0xFF32201B);
   static const voiceText = Color(0xFFF4F6F1);
   static const voiceMuted = Color(0xFF9AA8A0);
   static const voiceRecord = Color(0xFFF03E3E);
   static const voiceRecordText = Color(0xFFFF8A80);
-  static const voicePlace = Color(0xFF8CB6FF); // lugar destacado na transcrição
+  static const voicePlace = Color(0xFF8CB6FF);
 
-  // Fundos das telas de abertura nativas
   static const splashLight = paper;
   static const splashDark = Color(0xFF050505);
 }
 
-/// Tons de uma categoria: cor forte no gráfico, tom claro no fundo do ícone (mídia kit v2).
 @immutable
 class CategoryTone {
   const CategoryTone(this.strong, this.tint, this.icon);
 
-  /// Barras, segmentos e pontos do gráfico.
   final Color strong;
 
-  /// Fundo do ícone e do chip da categoria.
   final Color tint;
 
-  /// Ícone e texto sobre [tint] (contraste ≥ 4,5:1).
   final Color icon;
 
   static CategoryTone lerp(CategoryTone a, CategoryTone b, double t) => CategoryTone(
@@ -60,8 +50,6 @@ class CategoryTone {
   int get hashCode => Object.hash(strong, tint, icon);
 }
 
-/// Cores que mudam com o tema claro (padrão) ou escuro ("black piano").
-/// Pegue com `context.palette`.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -118,22 +106,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.tones,
   });
 
-  /// Fundo das telas (Fundo #F4F6F1 no claro).
   final Color background;
 
-  /// Cartões, folhas e diálogos (Superfície #FFFFFF no claro).
   final Color surface;
 
-  /// Campos, botão secundário e trilhos sobre a superfície.
   final Color surfaceRaised;
 
-  /// Botão desativado (que explica o que falta).
   final Color surfaceDisabled;
 
-  /// Fundo atrás do card "Entendi assim" (onde fica o balão "Você disse").
   final Color backdrop;
 
-  /// Cartões: degradê sutil (no escuro, o brilho de piano; no claro, liso).
   final Color cardTop;
   final Color cardBottom;
 
@@ -144,40 +126,31 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color textSecondary;
   final Color textMuted;
 
-  /// Moeda: botão principal, microfone parado, cartão do saldo.
   final Color accent;
   final Color onAccent;
 
-  /// Ouro legível sobre o fundo: links ("Ver todos"), avisos.
   final Color accentText;
 
-  /// Tinta: chip e segmento selecionados (no escuro, invertido).
   final Color ink;
   final Color onInk;
 
-  /// Cartão sempre escuro ("Também dá para falar", balão do "Você disse", avisos).
   final Color night;
   final Color onNight;
 
-  /// Vermelho: só durante a gravação.
   final Color record;
   final Color onRecord;
 
-  /// Só em valores.
   final Color income;
   final Color expense;
   final Color danger;
 
-  /// "Falta": campo que precisa de atenção.
   final Color alertFill;
   final Color alertBorder;
   final Color alertText;
 
-  /// "Tudo preenchido", "Lançado".
   final Color successFill;
   final Color successText;
 
-  /// Cartão do saldo ("Sobrou em dezembro"): ouro no claro, piano no escuro.
   final Color heroTop;
   final Color heroBottom;
   final Color heroLabel;
@@ -187,34 +160,25 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color heroMiniBorder;
   final Color heroPill;
 
-  /// Cartões de destaque de Custos fixos (violeta) e Reserva (verde), texto branco.
   final Color fixedHero;
   final Color reserveHero;
   final Color onHero;
 
-  /// Barra de navegação inferior.
   final Color navFill;
   final Color navBorder;
   final Color navActive;
   final Color navInactive;
 
-  /// Gráfico: a barra "Outras" e categorias sem cor própria no gráfico de barras.
   final Color chartOther;
 
-  /// Arte do gráfico de barras: degradê do fundo, cunha diagonal, linhas e pontos da rede.
   final Color chartArtTop;
   final Color chartArtBottom;
   final Color chartArtWedge;
   final Color chartArtLine;
   final Color chartArtNode;
 
-  /// Tons das categorias, na ordem de [toneSlugs].
   final List<CategoryTone> tones;
 
-  /// Categorias com tom próprio, na ordem de [tones]. A cor segue a categoria, nunca a
-  /// posição no ranking. As 8 primeiras são as do mídia kit; as outras foram escolhidas
-  /// para ficar o mais longe possível delas. Com 14 cores nem todos os pares se separam
-  /// para daltônicos: o ícone e o nome sempre acompanham a cor.
   static const toneSlugs = [
     'moradia',
     'alimentacao',
@@ -235,18 +199,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static const _incomeSlugs = {'salario', 'renda_extra', 'outra_receita'};
 
-  /// Tom da categoria. Receitas usam o verde de entrada; Outro e categorias criadas, o âmbar.
   CategoryTone tone(String? slug) {
     final key = _incomeSlugs.contains(slug) ? 'income' : slug;
     final i = toneSlugs.indexOf(key ?? '');
     return tones[i < 0 ? toneSlugs.indexOf('outro') : i];
   }
 
-  /// Cor forte da categoria (gráficos).
   Color categoryColor(String? slug) => tone(slug).strong;
 
-  /// Claro (padrão): fundo #F4F6F1, cartões brancos, tinta #10201A e moeda #F7C948.
-  /// Contraste ≥ 4,5:1 para todo texto sobre o fundo e sobre os cartões.
   static const light = AppPalette(
     background: AppColors.paper,
     surface: Color(0xFFFFFFFF),
@@ -281,10 +241,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
     heroBottom: AppColors.gold,
     heroLabel: Color(0xFF4A3500),
     heroText: AppColors.ink,
-    heroRing: Color(0x40FFFFFF), // branco 25%
+    heroRing: Color(0x40FFFFFF),
     heroMini: Color(0xFFFDF3D7),
     heroMiniBorder: Color(0x00FFFFFF),
-    heroPill: Color(0x14000000), // preto 8% sobre o ouro
+    heroPill: Color(0x14000000),
     fixedHero: Color(0xFF6C4BE3),
     reserveHero: Color(0xFF157F4E),
     onHero: Color(0xFFFFFFFF),
@@ -296,28 +256,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
     chartArtTop: Color(0xFFFFFFFF),
     chartArtBottom: Color(0xFFF1F4EE),
     chartArtWedge: Color(0xFFE8EDE5),
-    chartArtLine: Color(0xE6FFFFFF), // branco 90%
+    chartArtLine: Color(0xE6FFFFFF),
     chartArtNode: Color(0xFFFFFFFF),
     tones: [
-      CategoryTone(Color(0xFF6C4BE3), Color(0xFFEEEAFD), Color(0xFF623ED6)), // moradia
-      CategoryTone(Color(0xFFFF8A00), Color(0xFFFFF1E0), Color(0xFF944E02)), // alimentação
-      CategoryTone(Color(0xFF2BB673), Color(0xFFE1F5EA), Color(0xFF077647)), // mercado
-      CategoryTone(Color(0xFF2F80ED), Color(0xFFE3EEFE), Color(0xFF0B5FC3)), // transporte
-      CategoryTone(Color(0xFFE64980), Color(0xFFFDE4EE), Color(0xFFB40A58)), // assinaturas
-      CategoryTone(Color(0xFF12B5A6), Color(0xFFDDF5F3), Color(0xFF007369)), // lazer
-      CategoryTone(Color(0xFF9B5DE5), Color(0xFFF2E9FF), Color(0xFF7A39BF)), // pets
-      CategoryTone(Color(0xFFF59F00), Color(0xFFFFF1D6), Color(0xFF885708)), // outro
-      CategoryTone(Color(0xFF0EA5E9), Color(0xFFE0F3FC), Color(0xFF036B99)), // contas da casa
-      CategoryTone(Color(0xFFC92A2A), Color(0xFFF8E3E3), Color(0xFFB9121B)), // saúde
-      CategoryTone(Color(0xFF94A800), Color(0xFFF1F4DE), Color(0xFF5E6B0A)), // educação
-      CategoryTone(Color(0xFFD63FCB), Color(0xFFFAE6F8), Color(0xFFA4029C)), // compras online
-      CategoryTone(Color(0xFFA0662B), Color(0xFFF3EBE3), Color(0xFF8C5415)), // vestuário
-      CategoryTone(Color(0xFFF783AC), Color(0xFFFEEFF4), Color(0xFFA13662)), // cuidados pessoais
-      CategoryTone(Color(0xFF12A150), Color(0xFFE1F5EA), Color(0xFF057739)), // receitas
+      CategoryTone(Color(0xFF6C4BE3), Color(0xFFEEEAFD), Color(0xFF623ED6)),
+      CategoryTone(Color(0xFFFF8A00), Color(0xFFFFF1E0), Color(0xFF944E02)),
+      CategoryTone(Color(0xFF2BB673), Color(0xFFE1F5EA), Color(0xFF077647)),
+      CategoryTone(Color(0xFF2F80ED), Color(0xFFE3EEFE), Color(0xFF0B5FC3)),
+      CategoryTone(Color(0xFFE64980), Color(0xFFFDE4EE), Color(0xFFB40A58)),
+      CategoryTone(Color(0xFF12B5A6), Color(0xFFDDF5F3), Color(0xFF007369)),
+      CategoryTone(Color(0xFF9B5DE5), Color(0xFFF2E9FF), Color(0xFF7A39BF)),
+      CategoryTone(Color(0xFFF59F00), Color(0xFFFFF1D6), Color(0xFF885708)),
+      CategoryTone(Color(0xFF0EA5E9), Color(0xFFE0F3FC), Color(0xFF036B99)),
+      CategoryTone(Color(0xFFC92A2A), Color(0xFFF8E3E3), Color(0xFFB9121B)),
+      CategoryTone(Color(0xFF94A800), Color(0xFFF1F4DE), Color(0xFF5E6B0A)),
+      CategoryTone(Color(0xFFD63FCB), Color(0xFFFAE6F8), Color(0xFFA4029C)),
+      CategoryTone(Color(0xFFA0662B), Color(0xFFF3EBE3), Color(0xFF8C5415)),
+      CategoryTone(Color(0xFFF783AC), Color(0xFFFEEFF4), Color(0xFFA13662)),
+      CategoryTone(Color(0xFF12A150), Color(0xFFE1F5EA), Color(0xFF057739)),
     ],
   );
 
-  /// Escuro, "black piano": preto, cartões com brilho de piano e detalhes em ouro.
   static const dark = AppPalette(
     background: Color(0xFF050505),
     surface: Color(0xFF141416),
@@ -352,10 +311,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
     heroBottom: Color(0xFF0A0A0D),
     heroLabel: Color(0xFFF7C948),
     heroText: Color(0xFFFFFFFF),
-    heroRing: Color(0x2EF7C948), // ouro 18%
+    heroRing: Color(0x2EF7C948),
     heroMini: Color(0xFF141417),
     heroMiniBorder: Color(0xFF2A2A2E),
-    heroPill: Color(0x1FF7C948), // ouro 12%
+    heroPill: Color(0x1FF7C948),
     fixedHero: Color(0xFF5A3DD6),
     reserveHero: Color(0xFF106B42),
     onHero: Color(0xFFFFFFFF),
@@ -367,8 +326,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     chartArtTop: Color(0xFF1A1A1D),
     chartArtBottom: Color(0xFF0E0E10),
     chartArtWedge: Color(0xFF0A0A0B),
-    chartArtLine: Color(0x1AFFFFFF), // branco 10%
-    chartArtNode: Color(0x40FFFFFF), // branco 25%
+    chartArtLine: Color(0x1AFFFFFF),
+    chartArtNode: Color(0x40FFFFFF),
     tones: [
       CategoryTone(Color(0xFF7D60F9), Color(0xFF27223F), Color(0xFFB8B4FF)),
       CategoryTone(Color(0xFFE17906), Color(0xFF392613), Color(0xFFFDA764)),
@@ -502,7 +461,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
   @override
   AppPalette copyWith() => this;
 
-  /// Transição suave ao trocar de tema.
   @override
   AppPalette lerp(AppPalette? other, double t) {
     if (other == null) return this;
@@ -516,6 +474,5 @@ class AppPalette extends ThemeExtension<AppPalette> {
 }
 
 extension AppPaletteContext on BuildContext {
-  /// Cores do tema atual (extensão do `ThemeData`, montada em `AppTheme`).
   AppPalette get palette => Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
 }

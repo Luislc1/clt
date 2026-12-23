@@ -1,129 +1,102 @@
 # Arquitetura — CLT
 
-## 1. Padrão MVC no Flutter
+## 1. Organização
 
-| Camada | Pasta | Responsabilidade | Pode depender de |
+O código é dividido por **funcionalidade** (feature-first). Cada feature tem a própria pasta em `lib/features/`, com os próprios modelos, dados, regras, estado e telas. O que várias features usam fica em `lib/core/`, e a montagem do app fica em `lib/app/`.
+
+Dentro de cada feature, as camadas seguem MVC:
+
+| Pasta | Camada | Responsabilidade | Pode depender de |
 |---|---|---|---|
-| **Model** | `lib/models/`, `lib/data/`, `lib/services/` | Entidades, banco SQLite, repositórios, serviços externos (voz, Gemini, conectividade, armazenamento seguro) e regras puras | Nada de Flutter UI |
-| **Controller** | `lib/controllers/` | Estado da tela (`ChangeNotifier`), orquestra repositórios e serviços, valida formulários | Models |
-| **View** | `lib/views/` | Widgets. Só lê o controller e dispara ações dele | Controllers, `models/` (tipos) e `core/theme` |
+| `models/` | Model | Entidades e valores (`Entry`, `Recurrence`, `EntryDraft`) | `core/utils` |
+| `data/` | Model | Contrato do repositório (`abstract interface class`) e a implementação SQLite ou chave-valor. É a única camada que escreve SQL | `models/`, `core/database`, `core/storage` |
+| `services/` | Model | Regras e integrações: IA, voz, motor de recorrência, estratégias de salvar | `models/` e contratos de `data/` |
+| `controllers/` | Controller | Estado da tela (`ChangeNotifier`). Importa só `package:flutter/foundation.dart` | Contratos de `data/` e `services/` |
+| `views/` | View | Widgets. Lê o controller com `context.watch`/`select` e chama ações com `context.read`. Partes de uma tela ficam em `views/widgets/` | Controllers, `models/` (tipos), `core/theme`, `core/widgets` |
 
 Regras:
-- View **nunca** acessa repositório, banco ou serviço direto. Pode usar os tipos de `models/` (ex.: `Entry`, `CategoryTotal`).
-- Controller **nunca** importa a biblioteca de UI (só `package:flutter/foundation.dart`). Navegação e SnackBar ficam na View, que reage ao estado.
-- Repositório é a única classe que escreve SQL.
-- Injeção de dependência com `provider` em `lib/app.dart`.
+- A View **nunca** acessa repositório, banco, `http` ou o reconhecedor de voz direto.
+- O Controller **nunca** importa a biblioteca de UI. Navegação, SnackBar e diálogos ficam na View, que reage ao estado ou ao retorno do controller.
+- Controllers e serviços recebem **contratos**, nunca classes concretas: `EntryRepository`, e não `SqliteEntryRepository`.
+- Uma feature pode usar o modelo ou o contrato de outra (ex.: `entries` usa `RecurrenceRepository`), mas nunca a implementação dela.
+- Tudo é ligado num lugar só: `lib/app/app_dependencies.dart` (§1.2).
 - UI com **`package:material_ui/material_ui.dart`**. No Flutter 3.47+ o `package:flutter/material.dart` está depreciado.
 - Cores: telas usam `context.palette` (`AppPalette`, extensão do `ThemeData`, clara ou escura) e `context.text` (estilos de `AppText` com a cor do tema). `AppColors` guarda só as cores fixas da marca (moeda, ícone). Nada de hex solto numa view.
-- Tema: `ThemeController` (claro por padrão) é lido antes do primeiro quadro em `main.dart` e salvo na tabela `settings` (chave `theme`). Troca em Ajustes → Aparência. O `MaterialApp` recebe `theme`, `darkTheme` e `themeMode`, e as barras do sistema acompanham via `AnnotatedRegion`.
-- Visual: mídia kit v2 (`assets/CLT — UX e mídia kit v2-png/`). Escala de texto em `AppText`, tons de categoria em `AppPalette.tone(slug)` e componentes comuns em `views/widgets/ui.dart`.
+- Tema: o `main.dart` lê a escolha (`ThemeRepository`, chave `theme` da tabela `settings`) antes do primeiro quadro, e o `ThemeController` troca em Ajustes → Aparência. O `MaterialApp` recebe `theme`, `darkTheme` e `themeMode`, e as barras do sistema acompanham via `AnnotatedRegion`.
+- Visual: mídia kit v2 (`assets/CLT — UX e mídia kit v2-png/`). Escala de texto em `AppText`, tons de categoria em `AppPalette.tone(slug)` e componentes comuns em `core/widgets/` (todos exportados por `core/widgets/ui.dart`).
+- **Sem comentários no código.** Nomes de classes, métodos e testes dizem a intenção. A única exceção são os marcadores `// Arrange`, `// Act` e `// Assert` dos testes (§9).
+
+### 1.1 SOLID
+
+| Princípio | Onde aparece |
+|---|---|
+| **S**: responsabilidade única | Cada classe faz uma coisa. `ExpensePrompt` monta o texto, cada `AiClient` fala com um provedor, `ExpenseParser` valida a resposta, `RecurrenceEngine` calcula os meses, `FixedCostMatcher` acha o custo fixo pelo nome, `AudioLevelMeter` suaviza o nível do microfone, `FreshInstallCleanup` apaga as chaves numa instalação nova. Telas grandes são montadas com widgets pequenos de `views/widgets/`. |
+| **O**: aberto para extensão, fechado para mudança | Novo provedor de IA: uma nova classe que implementa `AiClient`, registrada em `AiService([...])`. Novo tipo de lançamento: uma nova `DraftSaveStrategy` na lista de `AppDependencies.draftSaver`. Nova versão do banco: um novo `Migration` em `DatabaseSchema.migrations`. Nova tabela com dados iniciais: um novo `DatabaseSeeder`. O que já existe não muda. |
+| **L**: substituição de Liskov | Toda implementação cumpre o contrato inteiro. `SqliteKeyValueStore` e o `InMemoryKeyValueStore` dos testes passam pelo mesmo teste de contrato (`test/core/storage/key_value_store_test.dart`). Os três clientes de IA devolvem o mesmo `EntryDraft` e as mesmas `AiException`. |
+| **I**: segregação de interfaces | Contratos pequenos. Quem só lê usa `ReserveReader` ou `RecurrenceReader`. O `AiService` aparece como `ExpenseInterpreter` (voz) e como `AiKeyTester` (Ajustes). `DataChanges` aparece como `DataChangeNotifier` (quem avisa) e `DataChangeSource` (quem escuta). As preferências são `ThemeRepository`, `ProfileRepository`, `PromptRepository`, `AiSettingsRepository`, `ApiKeyRepository` e `OnboardingRepository`, em vez de um repositório só. |
+| **D**: inversão de dependência | Controllers e serviços dependem de `abstract interface class`. As implementações concretas (`Sqlite*`, `KeyValue*`, `SecureApiKeyRepository`, `SpeechToTextRecognizer`, `DnsConnectivityChecker`, `FilePickerBackupFileStore`) só aparecem em `AppDependencies` e no `main.dart`. Por isso os testes trocam tudo por fakes sem mexer no código do app. |
+
+### 1.2 Composition root e eventos
+
+- `AppDependencies.services(database)` cria repositórios e serviços e registra cada um pelo **contrato** (`Provider<EntryRepository>.value(...)`).
+- `AppDependencies.controllers()` cria os `ChangeNotifier` lendo esses contratos com `context.read()`.
+- `AppDependencies.providers(...)` junta os dois e é o que o `CltApp` usa. Os testes de tela usam `controllers()` com os próprios fakes (`test/support/test_dependencies.dart`), então a ligação real dos controllers também é testada.
+- `AppDependencies.draftSaver(...)` define a ordem das estratégias de salvar: cancelar custo fixo, reserva, salário, edição, recorrência e lançamento simples. A primeira que aceita o rascunho salva.
+
+`DataChanges` (`core/events/`) é um Observer simples: `DraftSaver`, `HistoryController`, `RecurrencesController`, `InvestmentsController` e `BackupController` chamam `dataChanged()` quando mudam dados, e o `HomeController` escuta e recarrega o resumo do mês. Assim nenhuma feature precisa conhecer a tela inicial. Não é um `ChangeNotifier` de propósito: o `provider` recusa `Listenable` dentro de um `Provider` simples.
 
 ## 2. Estrutura de pastas
 
 ```
 lib/
-├── main.dart                     # bootstrap: locale pt_BR, abre o banco, roda o app
-├── app.dart                      # MultiProvider + MaterialApp + rota inicial (_Root)
-├── core/
-│   ├── theme/
-│   │   ├── app_colors.dart       # AppColors (marca, gravação) + AppPalette clara/escura + CategoryTone
-│   │   ├── app_text.dart         # estilos de texto sem cor + context.text (com a cor do tema)
-│   │   └── app_theme.dart        # AppTheme.light() (padrão) e AppTheme.dark()
-│   └── utils/
-│       ├── money.dart            # centavos <-> texto BRL, divisão de parcelas
-│       └── dates.dart            # AAAA-MM-DD, mês de referência, cabeçalho de dia
-├── models/
-│   ├── enums.dart                # EntryType, Channel, PaymentMethod, RecurrenceKind, EntrySource
-│   ├── category.dart
-│   ├── entry.dart                # lançamento
-│   ├── recurrence.dart           # assinatura / conta fixa / parcelado
-│   ├── entry_draft.dart          # rascunho vindo da IA ou do manual (lançamento, cancelar fixo, reserva)
-│   ├── reserve_movement.dart     # ReserveMove (guardar, retirar, corrigir) e ReserveMovement (por voz ou não)
-│   ├── ai_config.dart            # AiProvider, PromptTemplates, AiConfig (sem a chave no toString)
-│   ├── backup.dart               # Backup (arquivo JSON: ler, conferir, resumo) e BackupException
-│   └── summary.dart              # MonthSummary, CategoryTotal
-├── data/
-│   ├── database/
-│   │   └── app_database.dart     # sqflite: schema, migrações, seed de categorias
-│   └── repositories/
-│       ├── category_repository.dart
-│       ├── entry_repository.dart
-│       ├── recurrence_repository.dart  # inclui materializeDue (motor no banco)
-│       ├── salary_repository.dart      # salário por mês (AAAA-MM)
-│       ├── reserve_repository.dart     # reserva: total, movimentos, corrigir total
-│       ├── settings_repository.dart    # chaves por provedor (secure storage) + preferências, nome e prompt (SQLite)
-│       └── backup_repository.dart      # exporta todas as tabelas e restaura numa transação
-├── services/
-│   ├── speech_service.dart       # speech_to_text (pede a permissão), nível do som + abrir ajustes
-│   ├── ai/
-│   │   ├── ai_exception.dart     # AiException (mensagem em pt-BR + detalhe sem a chave)
-│   │   ├── ai_http.dart          # base: timeout, repetição, erros HTTP em português
-│   │   └── expense_parser.dart   # JSON da IA → EntryDraft validado (RN-10)
-│   ├── ai_service.dart           # porta única: chama o provedor escolhido
-│   ├── gemini_service.dart       # Gemini: generateContent com saída JSON
-│   ├── openai_service.dart       # OpenAI ou compatível: chat/completions
-│   ├── anthropic_service.dart    # Claude: Messages API com saída estruturada
-│   ├── expense_prompt.dart       # textos padrão com {marcadores} + schemas (JSON Schema e OpenAPI)
-│   ├── connectivity_service.dart # checagem de internet por DNS, sem pacote extra
-│   ├── backup_file_service.dart  # salvar e abrir o arquivo de backup (file_picker)
-│   └── recurrence_engine.dart    # funções puras: meses devidos, 1º mês de cobrança
-├── controllers/
-│   ├── home_controller.dart      # saldo, comparação com o mês anterior, "Para onde foi", próxima cobrança
-│   ├── voice_controller.dart     # gravação: segurar, arrastar para cancelar, nível do som
-│   ├── entry_form_controller.dart # "Entendi assim" e "Lançar digitando" (PaymentMode)
-│   ├── history_controller.dart
-│   ├── investments_controller.dart  # reserva + meta de 6 meses de custos fixos
-│   ├── recurrences_controller.dart
-│   ├── settings_controller.dart
-│   ├── backup_controller.dart    # exportar, escolher o arquivo (sem mudar nada) e restaurar
-│   └── theme_controller.dart     # claro/escuro, salvo em settings
-└── views/
-    ├── home/home_view.dart                 # Início + barra inferior
-    ├── home/salary_sheet.dart              # salário do mês
-    ├── voice/voice_view.dart               # Gravando (tela cheia) → Entendi assim
-    ├── voice/transcript_marks.dart         # destaca valor e lugar na frase; dicas que acendem
-    ├── entry/confirm_entry_sheet.dart      # "Entendi assim", reserva e cancelar custo fixo
-    ├── entry/manual_entry_view.dart        # Lançar digitando (e edição)
-    ├── entry/entry_pickers.dart            # grade de categorias, data, "Como pagou"
-    ├── history/history_view.dart
-    ├── summary/category_summary_view.dart
-    ├── recurrences/recurrences_view.dart   # Custos fixos
-    ├── investments/investments_view.dart   # Reserva
-    ├── settings/settings_view.dart         # inclui "Seus dados": Exportar e Importar o backup
-    ├── settings/api_key_view.dart          # Configurar IA: provedor + chave
-    ├── settings/prompt_settings_view.dart  # instruções, entrada e formato editáveis
-    └── widgets/
-        ├── ui.dart                         # AppCard, PageHeader, SectionLabel, IconTile, PillSegmented…
-        ├── bottom_nav.dart                 # Início, Fixos, microfone, Reserva, Ajustes
-        ├── clt_logo.dart                   # CltSymbol (moeda) e CltLogo
-        ├── category_icon.dart              # CategoryIcon, CategoryChip + MoneyText
-        ├── spend_card.dart                 # "Para onde foi" (barra empilhada + legenda)
-        ├── category_chart.dart             # CategoryBarsCard (fl_chart), CategoryBadge, CategoryLegendRow
-        ├── chart_art.dart                  # arte de fundo do gráfico (CustomPainter, claro e escuro)
-        ├── entry_tile.dart
-        └── mic_button.dart                 # MicButton e MicFace (parado, gravando, entendendo)
-test/
-├── money_test.dart
-├── dates_test.dart
-├── recurrence_engine_test.dart
-├── gemini_service_test.dart
-├── ai_providers_test.dart
-├── settings_controller_test.dart
-├── entry_form_controller_test.dart
-├── confirm_entry_sheet_test.dart
-├── home_controller_test.dart
-├── investments_controller_test.dart
-├── category_chart_test.dart
-├── dismiss_keyboard_test.dart
-├── transcript_marks_test.dart
-├── voice_view_test.dart
-├── backup_test.dart
-├── settings_backup_test.dart
-├── fresh_install_test.dart
-├── recurrences_controller_test.dart
-└── theme_controller_test.dart
+├── main.dart                      # locale pt_BR, abre o banco, limpa chaves de instalação nova, lê o tema
+├── app/
+│   ├── app_dependencies.dart      # composition root: contratos → implementações, controllers, estratégias
+│   ├── clt_app.dart               # MultiProvider + MaterialApp (temas, locale, DismissKeyboard)
+│   ├── app_root.dart              # primeira abertura (ApiKeyView) ou Início; recarrega ao voltar do segundo plano
+│   └── fresh_install_cleanup.dart # banco recém-criado = instalação nova → apaga as chaves (Keychain do iOS)
+├── core/                          # compartilhado, sem regra de nenhuma feature
+│   ├── database/                  # AppDatabase, DatabaseSchema + Migration, DatabaseSeeder, faixa de mês
+│   ├── events/                    # DataChanges (DataChangeNotifier / DataChangeSource)
+│   ├── network/                   # ConnectivityChecker + DnsConnectivityChecker
+│   ├── storage/                   # KeyValueStore (tabela settings) e SecretStore (flutter_secure_storage)
+│   ├── text/                      # comparação sem acento e sem caixa
+│   ├── theme/                     # AppColors, AppPalette (claro e black piano), AppText, AppTheme
+│   ├── utils/                     # Money (centavos ↔ BRL), Dates (AAAA-MM-DD, AAAA-MM), rótulos e saudação
+│   └── widgets/                   # AppCard, PageHeader, PillSegmented… (ui.dart), barra inferior, logo
+└── features/
+    ├── assistant/                 # IA: provedor, chave, modelo e prompt
+    │   ├── models/                # AiProvider, AiConfig, PromptTemplates, ExpenseRequest
+    │   ├── data/                  # ApiKeyRepository (secure storage), AiSettingsRepository, PromptRepository,
+    │   │                          # OnboardingRepository, AiConfigReader
+    │   ├── services/              # AiService, AiClient (Gemini, OpenAI, Anthropic), AiHttpClient,
+    │   │                          # ExpensePrompt, ExpenseParser, AiException
+    │   ├── controllers/           # AiSettingsController, PromptController
+    │   └── views/                 # ApiKeyView, PromptSettingsView, seção de IA em Ajustes
+    ├── backup/                    # Backup, BackupRepository (SQLite), BackupFileStore (file_picker),
+    │                              # BackupController, BackupSection
+    ├── categories/                # EntryCategory, CategoryRepository, CategorySeeder, CategoryIcon, MoneyText
+    ├── entries/                   # lançamentos
+    │   ├── models/                # Entry, EntryDraft, DayGroup, EntryType, Channel, PaymentMethod…
+    │   ├── data/                  # EntryRepository + SqliteEntryRepository
+    │   ├── services/              # DraftSaver, DraftSaveStrategy, SingleEntryStrategy, EntryUpdateStrategy
+    │   ├── controllers/           # EntryFormController ("Entendi assim" e "Lançar digitando"), PaymentMode
+    │   └── views/                 # ConfirmEntrySheet, ManualEntryView, EntryTile e partes do formulário
+    ├── history/                   # HistoryController (filtro por categoria, agrupado por dia), HistoryView
+    ├── home/                      # Início: HomeController, MonthReportRepository, MonthSummary, SpendBreakdown,
+    │                              # ExpenseComparison, NextCharge, gráficos, CategorySummaryView
+    ├── investments/               # reserva: ReserveRepository (+ ReserveReader), ReserveMoveStrategy,
+    │                              # InvestmentsController, InvestmentsView
+    ├── recurrences/               # custos fixos: Recurrence, RecurrenceEngine, RecurrenceRepository
+    │                              # (+ RecurrenceReader), RecurringEntryStrategy, CancelFixedCostStrategy,
+    │                              # FixedCostMatcher, RecurrencesController, RecurrencesView
+    ├── salary/                    # SalaryRepository + SalaryEntryStrategy (salário por mês)
+    ├── settings/                  # ThemeController, ProfileController, repositórios de tema e nome, SettingsView
+    └── voice/                     # SpeechRecognizer (+ SpeechToTextRecognizer), VoiceController,
+                                   # AudioLevelMeter, VoiceView, MicButton
+test/                              # espelha lib/ (§9)
 tool/
-└── make_brand.py                 # regera ícones e SVGs da marca
+└── make_brand.py                  # regera ícones e SVGs da marca
 ```
 
 ## 3. Fluxo de dados (voz)
@@ -134,28 +107,29 @@ tool/
          ├─ sem chave     → View abre ApiKeyView
          ├─ sem internet  → View avisa "Sem conexão: lance manualmente" e abre o manual
          └─ ok            → VoiceController.start(hold)
-               └─> SpeechService.init() + listen()  → transcrição parcial (notifyListeners)
+               └─> SpeechRecognizer.init() + start()  → transcrição parcial (notifyListeners)
 [View] VoiceView (tela cheia "Ouvindo")
    soltar / tocar no microfone / silêncio de 5 s   (arrastar para a esquerda e soltar = cancela)
    └─> VoiceController.stopAndParse()
-         ├─> SettingsRepository.aiConfig()      # provedor, chave, modelo, endereço, prompt
+         ├─> AiConfigReader.read()             # provedor, chave, modelo, endereço, prompt
          ├─> CategoryRepository.all()
-         ├─> RecurrenceRepository.active()     # nomes dos custos fixos, para cancelar por voz
-         └─> AiService.parseExpense(config, transcript, today, categories, fixedCosts)
-               ├─ Gemini | OpenAI (ou compatível) | Claude
-               └─> EntryDraft (validado; action = entry | cancelFixed | reserve)
+         ├─> RecurrenceReader.active()         # nomes dos custos fixos, para cancelar por voz
+         └─> ExpenseInterpreter.parseExpense(config, ExpenseRequest)
+               └─ AiService escolhe o AiClient: Gemini | OpenAI (ou compatível) | Claude
+                     └─> EntryDraft (validado; action = entry | cancelFixed | reserve)
 [View] VoiceView vira "Entendi assim": balão "Você disse" + ConfirmEntrySheet(draft, fill: true)
    └─> EntryFormController(draft)   # obrigatórios: valor, categoria e data
-         └─> confirm()
-               ├─ cancelar fixo   → RecurrenceRepository.cancel(id escolhido)
-               ├─ salário         → SalaryRepository.set(mês da data)
-               ├─ reserva         → ReserveRepository.deposit / withdraw / setTotal
-               ├─ sem recorrência → EntryRepository.insert()
-               └─ com recorrência → RecurrenceRepository.insert()
-                                    └─> RecurrenceRepository.materializeDue(hoje)
+         └─> confirm() → DraftSaver.save(DraftSubmission)
+               ├─ CancelFixedCostStrategy → RecurrenceRepository.cancel(id escolhido)
+               ├─ ReserveMoveStrategy     → ReserveRepository.deposit / withdraw / setTotal
+               ├─ SalaryEntryStrategy     → SalaryRepository.set(mês da data)
+               ├─ EntryUpdateStrategy     → EntryRepository.update()
+               ├─ RecurringEntryStrategy  → RecurrenceRepository.insert() + materializeDue(hoje)
+               └─ SingleEntryStrategy     → EntryRepository.insert()
+               └─> DataChanges.dataChanged() → HomeController.refresh()
 ```
 
-"Entendi assim" não abre outra rota: a `VoiceView` troca de conteúdo (`AnimatedSwitcher`). "Falar de novo" chama `VoiceController.start()` na mesma tela. O "+", o "Digitar em vez de falar" e o toque num lançamento abrem `ManualEntryView.open(context, draft)`; reserva e cancelar custo fixo fora da voz usam `ConfirmEntrySheet.show(context, draft)`. A `VoiceView` devolve `VoiceResult` (salvo, digitar ou trocar a chave) e a tela inicial decide o próximo passo.
+"Entendi assim" não abre outra rota: a `VoiceView` troca de conteúdo (`AnimatedSwitcher`). "Falar de novo" chama `VoiceController.start()` na mesma tela. O "+", o "Digitar em vez de falar" e o toque num lançamento abrem `ManualEntryView.open(context, draft)`; reserva e cancelar custo fixo fora da voz usam `ConfirmEntrySheet.show(context, draft)`. A `VoiceView` devolve `VoiceResult` (salvo, digitar ou trocar a chave) e a tela inicial decide o próximo passo. `VoiceController.flowOpen` impede abrir o fluxo de voz duas vezes.
 
 Sem produto, `EntryFormController.descriptionToSave` usa o nome sugerido em "Outro" ou o nome da categoria (a coluna `description` continua `NOT NULL`).
 
@@ -250,11 +224,11 @@ ALTER TABLE reserve_movements ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'
 - Arquivo do banco: `clt.db`.
 - `UNIQUE (recurrence_id, ref_month)`: no SQLite, `NULL` não colide, então lançamentos comuns não são afetados. O motor usa `INSERT OR IGNORE` como proteção extra.
 - As chaves da API **não** ficam em `settings`. Ficam no `flutter_secure_storage`: `gemini_api_key`, `openai_api_key`, `anthropic_api_key`.
-- O iOS mantém o Keychain depois que o app é apagado e o devolve na reinstalação, inclusive pelo TestFlight (mesmo bundle e equipe). Por isso o `main` chama `SettingsRepository.clearApiKeys()` quando `AppDatabase.created` é verdadeiro (banco recém-criado = instalação nova). Numa atualização o banco já existe e a chave fica.
+- O iOS mantém o Keychain depois que o app é apagado e o devolve na reinstalação, inclusive pelo TestFlight (mesmo bundle e equipe). Por isso o `main` roda o `FreshInstallCleanup`, que chama `ApiKeyRepository.clear()` quando `AppDatabase.created` é verdadeiro (banco recém-criado = instalação nova). Numa atualização o banco já existe e a chave fica.
 - Chaves de `settings` da IA: `ai_provider`, `gemini_model`, `openai_model`, `anthropic_model`, `openai_base_url`, `prompt_system`, `prompt_input`, `prompt_output`. Sem linha = padrão.
 - Outras chaves de `settings`: `theme` (claro/escuro) e `user_name` (o nome da saudação, opcional).
 - `PRAGMA foreign_keys = ON` no `onConfigure`.
-- Mudança de schema: subir `_version` e escrever o passo em `_onUpgrade`, sem apagar dados (RNF-08).
+- Mudança de schema: acrescentar um `Migration(versão, [comandos])` no fim de `DatabaseSchema.migrations`, sem apagar dados (RNF-08). A versão do banco é a do último `Migration`; instalação nova e atualização passam pelos mesmos passos.
 
 ### 4.1 Backup (RF-15)
 
@@ -275,14 +249,14 @@ O arquivo é um JSON com todas as tabelas, linha por linha, com os nomes de colu
 ```
 
 - `formato` é a versão da estrutura do arquivo (`Backup.currentFormat`); `versao_banco` é o `AppDatabase.version` de quem exportou. Um dos dois maior que o deste app: o arquivo é recusado ("versão mais nova").
-- A chave da IA não entra (fica no `flutter_secure_storage`). `onboarding_done` também não, porque é só do aparelho (`BackupRepository.deviceOnlySettings`).
-- `BackupRepository.restore` roda numa transação: apaga as tabelas na ordem inversa de `Backup.tableOrder` (filhos antes dos pais) e grava na ordem direta, com os mesmos `id`, para as referências continuarem certas. Colunas que o banco não conhece são ignoradas (`PRAGMA table_info`); as que faltam usam o padrão da coluna. No fim, `AppDatabase.ensureSeedCategories` recria as categorias padrão que faltarem. Qualquer erro do SQLite desfaz tudo e vira "O backup está danificado…".
-- Mudou o schema? Suba `AppDatabase.version` como sempre: backups antigos continuam entrando. Só suba `Backup.currentFormat` se a estrutura do JSON mudar.
-- A View pede confirmação com `Backup.summary` antes de restaurar e, depois, recarrega `SettingsController`, `ThemeController.reload()` e `HomeController.refresh()` (que roda o motor de recorrência).
+- A chave da IA não entra (fica no `flutter_secure_storage`). `onboarding_done` também não, porque é só do aparelho (`AppDependencies.deviceOnlySettings`).
+- `SqliteBackupRepository.restore` roda numa transação: apaga as tabelas na ordem inversa de `Backup.tableOrder` (filhos antes dos pais) e grava na ordem direta, com os mesmos `id`, para as referências continuarem certas. Colunas que o banco não conhece são ignoradas (`PRAGMA table_info`); as que faltam usam o padrão da coluna. No fim, cada `DatabaseSeeder` (hoje o `CategorySeeder`) recria o que faltar, como as categorias padrão. Qualquer erro do SQLite desfaz tudo e vira "O backup está danificado…".
+- Mudou o schema? Acrescente o `Migration` como sempre: backups antigos continuam entrando. Só suba `Backup.currentFormat` se a estrutura do JSON mudar.
+- A View pede confirmação com `Backup.summary` antes de restaurar. Depois, o `BackupController` avisa `DataChanges` (o Início recarrega e roda o motor de recorrência) e Ajustes recarrega nome, tema e configurações da IA.
 
 ## 5. Motor de recorrência
 
-Funções puras em `services/recurrence_engine.dart`:
+Funções puras em `features/recurrences/services/recurrence_engine.dart` (`RecurrenceEngine`):
 
 ```
 dueOccurrences(recurrence, today) -> List<Occurrence(refMonth, date, installmentNumber, amountCents)>
@@ -301,7 +275,7 @@ firstChargeMonth(recurrence)      -> DateTime (dia 1 do mês da 1ª cobrança)
 3. Atualiza `last_ref_month`. Assim, **excluir um lançamento gerado não faz ele voltar**.
 4. Desativa (`active = 0`) parcelados que lançaram a última parcela e canceladas cujo `end_date` já passou.
 
-Cancelar por voz: a IA devolve `acao = cancelar_fixo` e `fixo_nome`; `EntryFormController.matchFixed` acha a recorrência (igual, sem acento e caixa; depois uma contendo a outra) e o card pede confirmação. Sem achar, a pessoa toca na certa.
+Cancelar por voz: a IA devolve `acao = cancelar_fixo` e `fixo_nome`; `FixedCostMatcher.match` acha a recorrência (igual, sem acento e caixa; depois uma contendo a outra) e o card pede confirmação. Sem achar, a pessoa toca na certa.
 
 Cancelar grava `end_date` = último dia do mês atual: deixa de lançar a partir do mês seguinte, e a cobrança do mês corrente ainda entra se o dia dela não passou (RF-06). A recorrência some de "Custos fixos" na hora.
 
@@ -373,7 +347,7 @@ Três provedores, escolhidos em Ajustes (RF-14). Todos recebem o mesmo prompt (`
 | `dia_cobranca` | integer, nulo | 1–31 |
 | `confianca` | number | 0 a 1 |
 
-O prompt completo está em `lib/services/expense_prompt.dart`. A validação (RN-10) está em `ExpenseParser.toDraft`: categoria desconhecida vira `outro`, valor inválido fica vazio, data inválida vira hoje, receita nunca é recorrente e parcelas ficam entre 2 e 48.
+O prompt completo está em `lib/features/assistant/services/expense_prompt.dart`. A validação (RN-10) está em `ExpenseParser.toDraft`: categoria desconhecida vira `outro`, valor inválido fica vazio, data inválida vira hoje, receita nunca é recorrente e parcelas ficam entre 2 e 48.
 
 ### Tratamento de erros
 
@@ -396,7 +370,7 @@ Todo erro leva um **detalhe técnico** (`AiException.detail`, ex.: `HTTP 400 INV
 - A permissão de microfone (e de reconhecimento de fala no iOS) é pedida pelo próprio `speech_to_text.initialize()`. Isso evita depender das macros do `permission_handler` no `Podfile` (o iOS pode usar Swift Package Manager).
 - O `permission_handler` é usado só para `openAppSettings()` quando a permissão foi negada.
 - Erros do reconhecedor (`error_no_match`, `error_network`…) são traduzidos em `SpeechErrorKind` e viram mensagens em português.
-- O `speech_to_text` só registra callbacks na primeira inicialização; o `SpeechService` guarda os callbacks atuais e encaminha.
+- O `speech_to_text` só registra callbacks na primeira inicialização; o `SpeechToTextRecognizer` guarda os callbacks atuais e encaminha.
 
 ## 8. Pacotes
 
@@ -421,22 +395,46 @@ Requisitos nativos: Android `minSdk` 24 (`flutter_secure_storage` 11) e `compile
 
 ## 9. Testes
 
-- `test/money_test.dart`: conversão de texto e número para centavos, formatação BRL, divisão de parcelas.
-- `test/dates_test.dart`: ISO, mês de referência, dia 31 em fevereiro, formatos pt-BR, cabeçalho do dia.
-- `test/recurrence_engine_test.dart`: assinatura atravessando meses, dia 31 em fevereiro, parcelado parando na última parcela, cancelamento, troca de dia sem renumerar.
-- `test/gemini_service_test.dart`: chave só no header, sem `temperature`, validação da resposta (RN-10), parcelado, receita, formatos alternativos quando o schema é recusado, nova tentativa em 503, créditos esgotados (402), partes de raciocínio, erros HTTP em português com detalhe e sem a chave.
-- `test/ai_providers_test.dart`: OpenAI (Bearer, endereço compatível, sem modo JSON, `insufficient_quota`), Claude (headers, saída estruturada, fallback só nos modelos que aceitam, 400 → sem schema, recusa, 529, crédito e chave inválida sem vazar a chave) e prompt personalizado (marcadores, Gemini sem schema com formato próprio).
-- `test/settings_controller_test.dart`: uma chave por provedor, chave recusada não é salva, endereço compatível, modelo por provedor, prompt igual ao padrão continua padrão.
-- `test/entry_form_controller_test.dart`: só valor, categoria e data obrigatórios, descrição de reserva, "Outro" sem texto obrigatório, troca para receita, parcelado vindo da voz (repositórios falsos, sem banco).
-- `test/confirm_entry_sheet_test.dart`: "Entendi assim" com produto e lugar opcionais, "Falta a categoria", corrigir valor e categoria tocando, parcelado no crédito, cancelar custo fixo, reserva; "Lançar digitando" diz o que falta e Recebi esconde "Como pagou".
-- `test/transcript_marks_test.dart`: valor, parcelas e lugar destacados na frase falada; dicas que acendem.
-- `test/backup_test.dart`: arquivo (recusa o que não é backup, versão mais nova e tabela danificada; resumo), banco de verdade pelo ffi (exporta e importa igual, sem levar o que é só do aparelho; linha recusada não muda nada; backup antigo usa os padrões e recria categorias) e o controller (cancelar, erro inesperado vira mensagem).
-- `test/settings_backup_test.dart`: Ajustes → Importar mostra o resumo, "Voltar" não muda nada e "Substituir" troca os dados e recarrega nome e tema.
-- `test/fresh_install_test.dart`: o banco só avisa "recém-criado" na primeira abertura; `clearApiKeys` apaga a chave de todos os provedores.
-- `test/voice_view_test.dart`: "Entendi assim" fecha sem lançar pelo X, arrastando o topo do card para baixo ou soltando rápido; arrastar pouco devolve o card ao lugar.
-- `test/recurrences_controller_test.dart`: "Lançado" só com o lançamento do mês no histórico; mês excluído vira "Não lançado" e pode ser lançado de novo.
-- `test/home_controller_test.dart`: saldo com salário e reserva, salário por mês, total dos custos fixos, "Para onde foi" (4 maiores + "Outras", ou todas até 5), comparação com o mês anterior, próxima cobrança e meses de reserva.
-- `test/category_chart_test.dart`: uma barra por categoria + "Outras", ícones e rodapé, tocar seleciona e esmaece, seleção acompanha a categoria quando a ordem muda, rodapé abre a categoria, cor fixa por categoria (não pela posição), cores dos dois temas.
-- `test/investments_controller_test.dart`: meta de 6 meses de custos fixos, meses cobertos, sem meta sem custos fixos.
-- `test/theme_controller_test.dart`: claro por padrão, alternar salva a escolha, paleta certa em cada tema (papel e black piano), microfone vermelho ao gravar.
-- Rodar: `flutter test`.
+A pasta `test/` espelha `lib/`: o teste de `lib/features/home/controllers/home_controller.dart` fica em `test/features/home/controllers/home_controller_test.dart`.
+
+```
+test/
+├── flutter_test_config.dart   # datas em pt_BR e aviso de toque fora do alvo vira erro
+├── support/                   # o que os testes compartilham
+│   ├── fakes/                 # um fake por contrato (repositórios, IA, voz, internet, arquivos)
+│   ├── test_data.dart         # categorias e fábricas de Entry e Recurrence
+│   ├── test_database.dart     # SQLite de verdade em memória (sqflite_common_ffi)
+│   ├── test_dependencies.dart # todos os fakes + AppDependencies.controllers() reais
+│   ├── pump_app.dart          # tester.pumpApp / pumpPushed com tema e tamanho de tela
+│   └── …                      # dados de IA, formulário e rascunhos
+├── app/                       # ligação real do app e limpeza de instalação nova
+├── core/                      # banco e migrações, storages, tema, dinheiro, datas, widgets comuns
+└── features/<feature>/        # models, data, services, controllers e views de cada feature
+```
+
+Regras:
+- **Todo teste segue AAA**, com os marcadores `// Arrange`, `// Act` e `// Assert`, nessa ordem e uma vez cada. São os únicos comentários permitidos no projeto.
+- O nome do teste diz o comportamento em português ("chave recusada continua na tela mostrando o motivo").
+- `data/` testa contra SQLite de verdade (`openTestDatabase()`), nunca contra mock de SQL.
+- `services/` e `controllers/` usam os fakes de `test/support/fakes/`, sem banco.
+- `views/` são testes de widget: montam a tela com `TestDependencies().providers()`, tocam e conferem o que aparece. A tela de gravação anima sem parar, então use `pump(duração)` em vez de `pumpAndSettle`. Listas preguiçosas pedem `ensureVisible` ou `scrollUntilVisible`. I/O de verdade dentro de `testWidgets` vai em `tester.runAsync`.
+- Clientes de IA usam o `MockClient` do pacote `http` e conferem que a chave nunca aparece em URL, erro ou log.
+
+O que está coberto, por pasta:
+
+| Pasta | Cobre |
+|---|---|
+| `app/` | Primeira abertura mostra a configuração da IA, depois o Início; tema escuro salvo; banco novo apaga as chaves. |
+| `core/database` | Criação, seeders, chaves estrangeiras ligadas, banco da versão 1 subindo até a atual. |
+| `core/storage` | Mesmo teste de contrato para o SQLite e para o fake (Liskov); secure storage. |
+| `core/utils`, `core/text` | Centavos ↔ BRL, divisão de parcelas, datas (dia 31 em fevereiro), rótulos, saudação, comparação sem acento. |
+| `core/theme`, `core/widgets` | Paletas clara e black piano, microfone vermelho só gravando, componentes comuns, teclado fecha ao tocar fora. |
+| `features/assistant` | Gemini, OpenAI e Claude (headers, schemas, fallbacks, 402/429/503/529, recusa), validação RN-10, prompt com marcadores, chaves por provedor, telas de chave e de prompt. |
+| `features/entries` | Obrigatórios do "Entendi assim", estratégias de salvar, repositório, telas de confirmação e de lançar digitando. |
+| `features/recurrences` | Motor (meses devidos, parcelas, cancelamento, troca de dia), materialização idempotente, cancelar por voz, "Não lançado", tela de custos fixos. |
+| `features/home` | Saldo, "Para onde foi", comparação com o mês anterior, próxima cobrança, gráfico e legenda, tela inicial. |
+| `features/voice` | Precheck, sessão cancelada ignora resposta atrasada, nível do som, marcas na frase, sair do "Entendi assim" pelo X ou arrastando. |
+| `features/backup` | Arquivo recusado, exporta e importa igual, linha ruim desfaz tudo, backup antigo usa os padrões. |
+| demais features | Controller, repositório e tela de histórico, reserva, salário, categorias e Ajustes. |
+
+Rodar: `flutter test` (todos) ou `flutter test test/features/voice` (uma feature).
